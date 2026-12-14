@@ -4,7 +4,7 @@ import { site } from "@/lib/site";
 import { ACCENT_IDS, saveLook, sitePic, type Pic } from "@/lib/sitelook";
 
 // The site's own look. GET ?what=logo|icon: the pictures, open to everyone (they're on the way in, and the browser tab).
-// POST, the site owner only: { name, welcome, accent, logo } where logo is left out (keep), null (the standard one) or
+// POST, the site owner only: { name, welcome, accent, people, logo } where logo is left out (keep), null (the standard one) or
 // { logo, icon, ink }: pictures the page has already drawn small, as PNG or WebP data addresses. Never an SVG: it could carry scripts.
 const MAX = 600 * 1024;
 const line = (v: unknown, max: number) => String(v ?? "").replace(/[\p{Cc}\p{Cf}]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, max);
@@ -36,7 +36,8 @@ export async function POST(req: Request) {
     if (!logo || !icon) return new Response("That picture can't be used. Try another one.", { status: 400 });
     pics = { logo, icon, ink: b.logo.ink === true };
   }
-  saveLook({ name: line(b.name, 40), welcome: line(b.welcome, 120), accent }, pics);
+  saveLook({ name: line(b.name, 40), welcome: line(b.welcome, 120), accent,
+    people: b.people === "initials" || b.people === "animals" ? b.people : site().people }, pics);
   publish({ type: "site", site: site() });   // every open page changes straight away
   return Response.json(site());
 }

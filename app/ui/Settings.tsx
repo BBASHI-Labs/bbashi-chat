@@ -3,11 +3,13 @@
 // talking, sensitivity, noise removal, sounds), Video (camera, share sharpness, data saver), Alerts (notifications,
 // pop-ups over games) and App (its keys and start-up, or what the app adds). Changes apply at once, even mid-call.
 import { errText } from "./errText";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Voice } from "./voice";
 import { Avatar, Icon } from "./icons";
 import { SiteLook } from "./SiteLook";
-import { loadAvatars, squareJpeg, useAvatar } from "./avatars";
+import { loadAvatars, useAvatarKind } from "./avatars";
+import { PictureDialog } from "./PictureDialog";
+import { createPortal } from "react-dom";
 import { keyLabel, type PttKey } from "./ptt";
 import { dbOf } from "./gate";
 import { chime, loadSounds, saveSounds } from "./sounds";
@@ -285,26 +287,17 @@ function Picture({ me, onRename }: { me: string; onRename?: (name: string) => Pr
     setErr("");
     try { await onRename(name); setNaming(false); } catch (e) { setErr((e as Error).message); }
   };
-  const has = !!useAvatar(me);
+  const kind = useAvatarKind(me), has = !!kind && !kind.startsWith("auto:");   // a photo, or one they chose
+  const [open, setOpen] = useState(false);
+  const closeIt = useCallback(() => setOpen(false), []);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const pick = useRef<HTMLInputElement>(null);
-  const send = async (f: File | undefined) => {
-    if (!f) return;
-    setBusy(true); setErr("");
-    try {
-      const r = await fetch("/api/avatar", { method: "POST", headers: { "content-type": "image/jpeg" }, body: await squareJpeg(f) });
-      if (!r.ok) setErr(await errText(r)); else await loadAvatars();
-    } catch { setErr("Couldn't read that picture."); }
-    setBusy(false);
-    if (pick.current) pick.current.value = "";
-  };
   const remove = async () => { setBusy(true); await fetch("/api/avatar", { method: "DELETE" }).catch(() => {}); await loadAvatars(); setBusy(false); };
-  // the picture itself is the button (a pencil on it); a small ✕ on it removes it
+  // the picture itself is the button (a pencil on it); a small ✕ on it goes back to the one they were given
   return (
     <div className="picture">
       <span className="pic-wrap">
-        <button className="pic-btn" disabled={busy} onClick={() => pick.current?.click()} title={has ? "Change your picture" : "Add a picture"} aria-label={has ? "Change your picture" : "Add a picture"}>
+        <button className="pic-btn" disabled={busy} onClick={() => setOpen(true)} title="Change your picture" aria-label="Change your picture">
           <Avatar name={me} size={64} />
           <span className="pic-badge">{busy ? "…" : <Icon name="pencil" size={12} />}</span>
         </button>
@@ -320,7 +313,7 @@ function Picture({ me, onRename }: { me: string; onRename?: (name: string) => Pr
           : <b className="pic-name">{me}{onRename && <button className="icon-btn tiny" onClick={() => { setName(me); setNaming(true); }} title="Change your name" aria-label="Change your name"><Icon name="pencil" size={14} /></button>}</b>}
         {err && <small className="error">{err}</small>}
       </div>
-      <input ref={pick} type="file" accept="image/*" hidden onChange={(e) => void send(e.target.files?.[0])} />
+      {open && createPortal(<PictureDialog me={me} onClose={closeIt} />, document.body)}
     </div>
   );
 }

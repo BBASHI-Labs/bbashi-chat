@@ -26,7 +26,8 @@ export function notifyAbout(m: Message, forMe: boolean, channel: string, open: (
     void (async () => {
       let avatar: string | null = null;
       const url = avatarOf(m.author);
-      if (url) try { const b = await (await fetch(url)).blob(); avatar = await new Promise<string>((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.readAsDataURL(b); }); } catch {}
+      if (url.startsWith("data:")) avatar = url;
+      else if (url) try { const b = await (await fetch(url)).blob(); avatar = await new Promise<string>((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.readAsDataURL(b); }); } catch {}
       d.overlay({ text: `${m.author} in #${channel}: ${words}`, name: m.author, avatar, kind: "mention" as never });
     })();
     return;

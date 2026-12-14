@@ -1,5 +1,6 @@
 import { canOpen, isSiteOwner, viewer, whoOf } from "@/lib/access";
 import { passLive } from "@/lib/guests";
+import { accountById, isBlockedId } from "@/lib/accounts";
 import { getChannel } from "@/lib/db";
 import { currentPresence, currentViewers, dropViewer, setViewer, subscribe, type LiveEvent } from "@/lib/events";
 import { recordingsNow, startSweep } from "@/lib/recorder";
@@ -30,8 +31,9 @@ export async function GET(req: Request) {
       send({ type: "viewers", viewers: only(currentViewers()) });
       send({ type: "recording", recording: only(recordingsNow()) });
       startSweep();   // once per server start: finish interrupted recordings, delete old ones hourly
-      // A guest whose pass was removed or ran out: told once (the page reloads to "your pass has ended"), then cut off.
-      const out = () => { if (!v.guest || passLive(v.guest.id)) return false; send({ type: "guest-out" }); stop(); try { c.close(); } catch {} return true; };
+      // A guest whose pass was removed or ran out, or someone the site owner blocked or removed: told once (the page
+      // reloads and says so), then cut off.
+      const out = () => { if (v.guest ? passLive(v.guest.id) : !v.account || (accountById(v.account.id) && !isBlockedId(v.account.id))) return false; send({ type: "guest-out" }); stop(); try { c.close(); } catch {} return true; };
       const unsub = subscribe((e) => {
         if (out()) return;
         if (e.type === "message" || e.type === "message-update") { if (sees(e.message.channelId)) send(e); return; }

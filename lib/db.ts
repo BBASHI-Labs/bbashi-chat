@@ -312,23 +312,28 @@ export function getFile(id: string): (Attachment & { channel: number }) | undefi
   return r && { channel: r.channel, id: r.file_id, name: r.file_name, size: r.file_size, type: r.file_type };
 }
 
-// Profile pictures, one per name (names are how people know each other here; a small square image,
-// shrunk in the browser before it is sent).
+// Profile pictures, one per name (names are how people know each other here): a photo (a small square image, shrunk in
+// the browser before it is sent), or the code of a drawn one (lib/faces.ts) with type "pick" (chosen) or "auto" (given).
+const text = (d: Uint8Array) => Buffer.from(d).toString("utf8");
 export function setAvatar(name: string, type: string, data: Uint8Array): number {
   const at = Date.now();
   db().prepare("INSERT INTO avatars (name, type, data, updated) VALUES (?, ?, ?, ?) ON CONFLICT(name) DO UPDATE SET type = excluded.type, data = excluded.data, updated = excluded.updated").run(name, type, data, at);
   return at;
 }
+export const setDrawn = (name: string, code: string, type: "pick" | "auto") => setAvatar(name, type, new Uint8Array(Buffer.from(code)));
+/** Someone's photo (null when they have none, or a drawn picture). */
 export function getAvatar(name: string): { type: string; data: Uint8Array; updated: number } | null {
-  const r = db().prepare("SELECT type, data, updated FROM avatars WHERE name = ?").get(name) as { type: string; data: Uint8Array; updated: number } | undefined;
+  const r = db().prepare("SELECT type, data, updated FROM avatars WHERE name = ? AND type LIKE 'image/%'").get(name) as { type: string; data: Uint8Array; updated: number } | undefined;
   return r ? { type: r.type, data: r.data, updated: r.updated } : null;
 }
 export function deleteAvatar(name: string) { db().prepare("DELETE FROM avatars WHERE name = ?").run(name); }
-/** name -> version (last change), for building picture URLs that cache forever. */
-export function avatarVersions(): Record<string, number> {
-  const rows = db().prepare("SELECT name, updated FROM avatars").all() as { name: string; updated: number }[];
-  return Object.fromEntries(rows.map((r) => [r.name, r.updated]));
+/** name -> a photo's version (last change, for picture URLs that cache forever) or a drawn picture's code. */
+export function avatarVersions(): Record<string, number | string> {
+  const rows = db().prepare("SELECT name, updated, type, CASE WHEN type LIKE 'image/%' THEN NULL ELSE data END AS code FROM avatars").all() as { name: string; updated: number; code: Uint8Array | null }[];
+  return Object.fromEntries(rows.map((r) => [r.name, r.code ? text(r.code) : r.updated]));
 }
+/** Everyone who wrote in a channel. */
+export const authorsIn = (channel: number) => (db().prepare("SELECT DISTINCT author FROM messages WHERE channel = ?").all(channel) as { author: string }[]).map((r) => r.author);
 
 // Our own emoji and stickers (:name:), uploaded by anyone past the password; only the uploader removes one.
 export type OwnEmoji = { name: string; kind: "emoji" | "sticker"; by: string; v: number };

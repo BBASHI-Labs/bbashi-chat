@@ -17,7 +17,7 @@ export function loadLook(): SiteLook {
 }
 
 /** pics: undefined = leave the logo as it is, null = back to the standard one. */
-export function saveLook(v: { name: string; welcome: string; accent: string }, pics?: { logo: Pic; icon: Pic; ink: boolean } | null): SiteLook {
+export function saveLook(v: Pick<SiteLook, "name" | "welcome" | "accent" | "people">, pics?: { logo: Pic; icon: Pic; ink: boolean } | null): SiteLook {
   const old = loadLook();
   const look: SiteLook = { ...old, ...v, ...(pics === undefined ? {} : pics ? { logo: Math.max(Date.now(), old.logo + 1), ink: pics.ink } : { logo: 0, ink: false }) };
   const d = table();

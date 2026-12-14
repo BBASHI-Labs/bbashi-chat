@@ -3,7 +3,7 @@ import { rm } from "node:fs/promises";
 import path from "node:path";
 import { isSiteOwner, siteOwnerId, viewer } from "@/lib/access";
 import { accountById, deleteAccount, setBlocked } from "@/lib/accounts";
-import { adminGate } from "@/lib/admin";
+import { adminGate, people } from "@/lib/admin";
 import { FILES_DIR, channelActivity, closeReport, deleteChannel, deleteMessage, getChannel, getMessage, listChannels, listReports, membersOf } from "@/lib/db";
 import { publish } from "@/lib/events";
 import { closeRoom, removeFromRoom } from "@/lib/livekit";
@@ -11,7 +11,7 @@ import { closeRoom, removeFromRoom } from "@/lib/livekit";
 // The site owner's page: every channel (private ones too: name, owner, people, activity) and reports.
 // Used by the shield page in the app (signed in as the site owner) and by the admin site (its own address).
 // POST { report: id } marks a report dealt with; { deleteMessage: id }, { deleteChannel: id };
-// people (admin site): { block: accountId }, { unblock: accountId }, { remove: accountId }.
+// people: { block: accountId }, { unblock: accountId }, { remove: accountId }.
 async function owner() {
   if (await adminGate()) return true;
   const v = await viewer();
@@ -29,7 +29,8 @@ export async function GET() {
     return { id: r.id, channel: r.channel, channelName: getChannel(r.channel)?.name ?? null, by: r.by, reason: r.reason, at: r.at, done: r.done,
       message: m ? { id: m.id, author: m.author, text: m.deleted ? null : m.text, file: m.file?.name ?? null } : null };
   });
-  return NextResponse.json({ channels, reports });
+  const everyone = people(siteOwnerId()).map((p) => ({ id: p.id, name: p.name, lastOn: p.lastOn, blocked: !!p.blocked, owner: p.owner }));
+  return NextResponse.json({ channels, reports, people: everyone });
 }
 
 export async function POST(req: Request) {

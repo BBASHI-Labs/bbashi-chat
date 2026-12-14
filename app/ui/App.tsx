@@ -241,7 +241,7 @@ export function App({ me, account, initialChannels, version, siteOwner = false, 
       else if (e.type === "viewers") setViewers(e.viewers);
       else if (e.type === "recording") setRecs(e.recording);
       else if (e.type === "channels") void loadChannels();
-      else if (e.type === "guest-out") { void voice.leave(); location.reload(); }   // their pass ended: the page says so
+      else if (e.type === "guest-out") { void voice.leave(); location.reload(); }   // their pass ended, or the owner blocked them: the page says so
       else if (e.type === "avatars") void loadAvatars();
       else if (e.type === "emoji") void loadOwnEmoji();
       else if (e.type === "site") { applySite(e.site); setSiteAt((n) => n + 1); }   // the owner changed the name, logo or colour

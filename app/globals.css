@@ -1370,3 +1370,27 @@ button.tile-badge.mine.on:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(-
 .gate .guest-kicker { font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; margin-bottom: -4px; }
 .guest-code { font: 600 26px/1.2 ui-monospace, monospace; letter-spacing: .25em; text-align: center; padding: 10px; border-radius: 10px;
   border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+
+/* your picture: animals, faces, initials (PictureDialog) */
+.avatar:not(:has(img)) { background: var(--raise); }
+.sheet-scrim.over { z-index: 59; }
+.dialog.pic-dialog { z-index: 60; width: min(470px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }
+.pd-top { display: flex; align-items: center; gap: 18px; }
+.pd-top > img { border-radius: 50%; flex: none; }
+.pd-top > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.pic-dialog .seg { display: grid; grid-template-columns: repeat(3, 1fr); }
+.pic-dialog .seg button { min-height: 36px; }
+.pic-dialog .ask-btns { position: sticky; bottom: -16px; margin: 0 -16px -16px; padding: 12px 16px; display: flex; justify-content: flex-end; gap: 8px; background: var(--panel); border-top: 1px solid var(--line); }
+.pd-row > small { display: block; color: var(--muted); font-size: 13px; margin-bottom: 6px; }
+.pd-row > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.pd-row button { padding: 2px; border: 0; background: none; border-radius: 50%; line-height: 0; cursor: pointer; }
+.pd-row button[aria-pressed="true"] { box-shadow: 0 0 0 2.5px var(--accent); }
+.pd-row img { border-radius: 50%; display: block; }
+.pd-dot { display: block; width: 32px; height: 32px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--text) 18%, transparent); }
+.site-look .seg button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.site-look .seg img { border-radius: 50%; }
+/* the owner's list of people */
+.op-people { max-height: 300px; overflow: auto; }
+.op-people .btn { padding: 5px 12px; font-size: 13px; }
+.oc.off .avatar, .oc.off .oc-name { opacity: .55; }
+.op-find { width: 100%; margin-bottom: 6px; }

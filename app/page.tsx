@@ -16,6 +16,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ b
   if (v.ok && v.name) return <App me={v.name} guest={v.guest ? v.guest.channel : null} account={v.account ? { id: v.account.id, name: v.account.name } : null}
     initialChannels={await channelsFor()} siteOwner={isSiteOwner(v.account)} version={process.env.APP_VERSION || "dev"}
     termsOk={v.account ? termsAgreed(v.account.id) >= TERMS_VERSION : null} />;
+  if (v.blocked) return (
+    <main className="gate">
+      <div className="gate-logo"><span className="logo big" role="img" aria-label={site().name} /></div>
+      <h1>You can&apos;t come in</h1>
+      <p className="lead">The site owner blocked this account. If you think that&apos;s a mistake, ask them.</p>
+      <LegalLinks />
+    </main>
+  );
   if (v.guestGone) return (   // a guest whose pass ended: no password box, just what happened
     <main className="gate">
       <div className="gate-logo"><span className="logo big" role="img" aria-label={site().name} /></div>

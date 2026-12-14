@@ -73,17 +73,12 @@ export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   );
 }
 
-export function hue(name: string) {
-  let h = 0;
-  for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360;
-  return h;
-}
+/** Someone's picture: their photo, or the drawn one they have (lib/faces.ts). Empty for a moment until the list is here. */
 export function Avatar({ name, size = 28, speaking = false }: { name: string; size?: number; speaking?: boolean }) {
   const pic = useAvatar(name);
   return (
-    <span className={"avatar" + (speaking ? " speaking" : "")}
-      style={{ width: size, height: size, fontSize: size * 0.45, background: `hsl(${hue(name)} 45% 45%)` }}>
-      {pic ? <img src={pic} alt="" width={size} height={size} draggable={false} /> : name.slice(0, 1).toUpperCase()}
+    <span className={"avatar" + (speaking ? " speaking" : "")} style={{ width: size, height: size }}>
+      {pic && <img src={pic} alt="" width={size} height={size} draggable={false} />}
     </span>
   );
 }

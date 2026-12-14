@@ -9,7 +9,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import path from "node:path";
 import { cookies } from "next/headers";
 import { DATA_DIR, getChannel, isMember, listChannels, memberships, membersOf, type Channel, type ChannelRow } from "./db";
-import { SESSION_COOKIE, accountById, accountByName, sessionAccount, type Account } from "./accounts";
+import { SESSION_COOKIE, accountById, accountByName, sessionAccount, sessionBlocked, type Account } from "./accounts";
 import { GUEST_COOKIE, guestOf, nameHasPass, type GuestRef } from "./guests";
 
 export const ACCESS_COOKIE = "lvc_access";
@@ -56,11 +56,13 @@ export function isHttps(req: Request) {
  *  now belongs to an account has to pick another (taken). */
 export type Viewer = { ok: boolean; name: string; account: Account | null; taken: string;
   /** In on a guest pass: one private room only (see lib/guests.ts). */ guest: GuestRef | null;
-  /** Had a guest pass on this device that has ended or was removed. */ guestGone?: boolean };
+  /** Had a guest pass on this device that has ended or was removed. */ guestGone?: boolean;
+  /** This browser is signed into an account the site owner blocked: not let in, whatever else it has. */ blocked?: boolean };
 export async function viewer(): Promise<Viewer> {
   const c = await cookies();
   const account = sessionAccount(c.get(SESSION_COOKIE)?.value);
   if (account) return { ok: true, name: account.name, account, taken: "", guest: null };
+  if (sessionBlocked(c.get(SESSION_COOKIE)?.value)) return { ok: false, name: "", account: null, taken: "", guest: null, blocked: true };
   const ok = hasAccess(c.get(ACCESS_COOKIE)?.value);
   if (!ok && c.get(GUEST_COOKIE)) {
     const g = guestOf(c.get(GUEST_COOKIE)?.value);

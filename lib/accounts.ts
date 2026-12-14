@@ -126,6 +126,9 @@ export function newSession(account: number): string {
   d().prepare("INSERT INTO sessions (hash, account, created, seen) VALUES (?, ?, ?, ?)").run(sha(token), account, now, now);
   return token;
 }
+/** Is this browser signed into an account the site owner blocked? */
+export const sessionBlocked = (token: string | undefined) => !!token
+  && !!d().prepare("SELECT 1 FROM sessions s JOIN accounts a ON a.id = s.account WHERE s.hash = ? AND a.blocked IS NOT NULL").get(sha(token));
 export function sessionAccount(token: string | undefined): Account | null {
   if (!token) return null;
   const s = d().prepare("SELECT s.account, s.seen FROM sessions s JOIN accounts a ON a.id = s.account WHERE s.hash = ? AND a.blocked IS NULL").get(sha(token)) as { account: number; seen: number } | undefined;
@@ -238,10 +241,10 @@ export function allRanks(): Record<string, number> {
   return out;
 }
 
-/** The site owner blocks or unblocks an account: blocked accounts can't be signed into (every session stops working). */
+/** The site owner blocks or unblocks an account. Nobody can sign into it, and its sessions are kept but count as blocked:
+ *  a browser that was signed in can't come back as a guest either (see viewer()). Unblocked, they work again. */
 export function setBlocked(id: number, on: boolean) {
   d().prepare("UPDATE accounts SET blocked = ? WHERE id = ?").run(on ? Date.now() : null, id);
-  if (on) d().prepare("DELETE FROM sessions WHERE account = ?").run(id);
 }
 export const isBlockedId = (id: number) => !!d().prepare("SELECT 1 FROM accounts WHERE id = ? AND blocked IS NOT NULL").get(id);
 export const isBlockedName = (name: string) => !!d().prepare("SELECT 1 FROM accounts WHERE name_key = ? AND blocked IS NOT NULL").get(nameKey(name));

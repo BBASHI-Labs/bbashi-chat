@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import { WELCOME, PROJECT, logoUrl, site, type Site } from "@/lib/site";
 import { errText } from "./errText";
 import { ACCENTS, siteAccent } from "./theme";
+import { redrawAvatars } from "./avatars";
+import { draw, readCode } from "@/lib/faces";
 
 type Logo = { logo: string; icon: string; ink: boolean };
 
@@ -16,6 +18,7 @@ export function applySite(s: Site) {
   if (s.logo) { d.dataset.logo = s.ink ? "ink" : "pic"; d.style.setProperty("--site-logo", `url(${logoUrl(s.logo)})`); }
   else { delete d.dataset.logo; d.style.removeProperty("--site-logo"); }
   siteAccent();
+  redrawAvatars();
 }
 
 /** A picked picture as a logo (512 px at most) and as a square icon with a little room around it. */
@@ -53,11 +56,11 @@ async function drawLogo(file: File): Promise<Logo> {
 
 export function SiteLook() {
   const [s, setS] = useState<Site>(site);
-  const [name, setName] = useState(s.name), [welcome, setWelcome] = useState(s.welcome), [accent, setAccent] = useState(s.accent || "plain");
+  const [name, setName] = useState(s.name), [welcome, setWelcome] = useState(s.welcome), [accent, setAccent] = useState(s.accent || "plain"), [people, setPeople] = useState(s.people);
   const [logo, setLogo] = useState<Logo | null | undefined>(undefined);   // undefined = unchanged, null = the standard one
   const [state, setState] = useState<"" | "saving" | "saved">(""), [err, setErr] = useState("");
   const file = useRef<HTMLInputElement>(null);
-  const changed = name.trim() !== s.name || welcome.trim() !== s.welcome || accent !== (s.accent || "plain") || logo !== undefined;
+  const changed = name.trim() !== s.name || welcome.trim() !== s.welcome || accent !== (s.accent || "plain") || people !== s.people || logo !== undefined;
   useEffect(() => { if (changed) setState(""); }, [changed]);
 
   const pick = async (f: File | undefined) => {
@@ -68,10 +71,10 @@ export function SiteLook() {
   const save = async () => {
     setState("saving"); setErr("");
     const r = await fetch("/api/look", { method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name, welcome, accent: accent === "plain" ? "" : accent, ...(logo === undefined ? {} : { logo }) }) }).catch(() => null);
+      body: JSON.stringify({ name, welcome, people, accent: accent === "plain" ? "" : accent, ...(logo === undefined ? {} : { logo }) }) }).catch(() => null);
     if (!r?.ok) { setState(""); setErr(r ? await errText(r) : "Couldn't reach the server. Try again."); return; }
     const n: Site = await r.json();
-    applySite(n); setS(n); setName(n.name); setWelcome(n.welcome); setAccent(n.accent || "plain"); setLogo(undefined); setState("saved");
+    applySite(n); setS(n); setName(n.name); setWelcome(n.welcome); setAccent(n.accent || "plain"); setPeople(n.people); setLogo(undefined); setState("saved");
   };
 
   // the logo as it will look: the picked one, the standard mark, or what's there now
@@ -94,6 +97,10 @@ export function SiteLook() {
         <span className="theme-dots big" role="group" aria-label="Colour">{ACCENTS.map((a) => (
           <button type="button" key={a.id} style={{ background: a.color }} title={a.label} aria-label={a.label} aria-pressed={accent === a.id} onClick={() => setAccent(a.id)} />))}</span>
         <small>For everyone who hasn&apos;t picked their own.</small></div>
+      <div className="lk"><span>People without a picture</span>
+        <div className="seg" role="group" aria-label="People without a picture">{([["animals", "Animals", "animal:fox:1"], ["initials", "Initials", "init:6"]] as const).map(([k, t, code]) => (
+          <button type="button" key={k} aria-pressed={people === k} onClick={() => setPeople(k)}><img src={draw(readCode(code)!, "Anna Keller")} alt="" width={22} height={22} />{t}</button>))}</div>
+        <small>Everyone can choose their own in their profile.</small></div>
       <label>Welcome words<textarea value={welcome} maxLength={120} rows={2} onChange={(e) => setWelcome(e.target.value)} placeholder={WELCOME} /></label>
       {err && <p className="error" role="alert">{err}</p>}
       <button className="btn primary" disabled={!changed || state === "saving"}>{state === "saving" ? "Saving…" : state === "saved" && !changed ? "Saved for everyone" : "Save for everyone"}</button>

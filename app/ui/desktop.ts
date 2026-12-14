@@ -75,7 +75,8 @@ export async function overlayNote(kind: "join" | "leave" | "share", name: string
   const text = kind === "join" ? `${name} joined voice` : kind === "leave" ? `${name} left voice` : `${name} is sharing their screen`;
   let avatar: string | null = null;
   const url = avatarOf(name);
-  if (url) {
+  if (url.startsWith("data:")) avatar = url;
+  else if (url) {
     try {
       const b = await (await fetch(url)).blob();
       avatar = await new Promise<string>((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.readAsDataURL(b); });

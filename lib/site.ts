@@ -7,6 +7,7 @@ export type SiteLook = {
   welcome: string;    // the line on the way in ("" = the usual one)
   accent: string;     // the colour theme for people who haven't picked their own ("" = plain)
   logo: number;       // 0 = the standard mark; else changes with every new picture (in its address)
+  people: "animals" | "initials";   // what people without a picture get
   ink: boolean;       // the logo is one colour on nothing: drawn in the text colour, so it works in light and dark
 };
 export type Site = SiteLook & {
@@ -20,7 +21,7 @@ export type Site = SiteLook & {
 /** The software itself, whoever runs it. Always named on the Credits page and in About. */
 export const PROJECT = { name: "BBASHI Chat", maker: "BBASHI Labs", support: "https://ko-fi.com/bbashilabs", repo: "BBASHI-Labs/bbashi-chat" };
 export const WELCOME = "Talk, share screens and chat with your friends.";
-export const NO_LOOK: SiteLook = { name: "", welcome: "", accent: "", logo: 0, ink: false };
+export const NO_LOOK: SiteLook = { name: "", welcome: "", accent: "", logo: 0, ink: false, people: "animals" };
 
 export function site(): Site {
   if (typeof window !== "undefined") return (window as unknown as { __site?: Site }).__site ?? { ...NO_LOOK, name: PROJECT.name, operator: "", place: "", contact: "", homepage: "", scribe: false };
