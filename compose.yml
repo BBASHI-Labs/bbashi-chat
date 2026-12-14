@@ -1,0 +1,88 @@
+# BBASHI Chat on your own server. Run ./setup.sh: it asks a few questions, writes .env and starts this.
+#   proxy    Caddy: https with an automatic certificate, the only door for web pages (ports 80 and 443)
+#   app      the chat itself; everything it keeps is in the "data" volume
+#   livekit  voice, cameras and screens (ports 7881 tcp and 7882 udp must be reachable from the internet)
+#   emoji    makes the animated emoji once (10 to 15 minutes, in the background), then waits doing nothing; carries on after a restart
+name: bbashi-chat
+x-logs: &logs
+  driver: json-file
+  options: { max-size: "5m", max-file: "2" }
+services:
+  proxy:
+    image: caddy:2.10.2-alpine
+    restart: unless-stopped
+    logging: *logs
+    ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443", "${HTTPS_PORT:-443}:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN:?run ./setup.sh first}
+    volumes:
+      - ./selfhost/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+      - emoji:/srv/emoji:ro
+  app:
+    build: .
+    image: bbashi-chat:latest
+    restart: unless-stopped
+    logging: *logs
+    volumes: ["data:/data"]
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:-https://${DOMAIN}}
+      APP_VERSION: ${APP_VERSION:-}
+      ACCESS_PASSWORD: ${ACCESS_PASSWORD:?run ./setup.sh first}
+      SITE_NAME: ${SITE_NAME:-BBASHI Chat}
+      SITE_OPERATOR: ${SITE_OPERATOR:-}
+      SITE_PLACE: ${SITE_PLACE:-}
+      SITE_CONTACT: ${SITE_CONTACT:-}
+      SITE_HOMEPAGE: ${SITE_HOMEPAGE:-}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-200}
+      UPDATE_CHECK: ${UPDATE_CHECK:-on}
+      LIVEKIT_URL: ${LIVEKIT_URL:-wss://${DOMAIN}}
+      LIVEKIT_API_URL: http://livekit:7880
+      LIVEKIT_API_KEY: chat
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?run ./setup.sh first}
+      LIVEKIT_WEBHOOK_SECRET: ${LIVEKIT_WEBHOOK_SECRET:?run ./setup.sh first}
+      # all optional, see .env.example
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
+      MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
+      APPLE_CLIENT_ID: ${APPLE_CLIENT_ID:-}
+      APPLE_TEAM_ID: ${APPLE_TEAM_ID:-}
+      APPLE_KEY_ID: ${APPLE_KEY_ID:-}
+      APPLE_PRIVATE_KEY: ${APPLE_PRIVATE_KEY:-}
+      SCRIBERR_URL: ${SCRIBERR_URL:-}
+      SCRIBERR_API_KEY: ${SCRIBERR_API_KEY:-}
+      SCRIBERR_DEVICE: ${SCRIBERR_DEVICE:-cuda}
+      SCRIBERR_MODEL: ${SCRIBERR_MODEL:-}
+  livekit:
+    image: livekit/livekit-server:v1.9.4
+    restart: unless-stopped
+    logging: *logs
+    entrypoint: ["sh", "/livekit.sh"]
+    ports: ["7881:7881/tcp", "7882:7882/udp"]
+    environment:
+      PUBLIC_IP: ${PUBLIC_IP:-}
+      LIVEKIT_KEYS: "chat: ${LIVEKIT_API_SECRET}\nwebhook: ${LIVEKIT_WEBHOOK_SECRET}"
+    volumes:
+      - ./selfhost/livekit.sh:/livekit.sh:ro
+      - ./selfhost/livekit.yaml:/etc/livekit.yaml:ro
+  emoji:
+    image: python:3.12-slim
+    init: true
+    restart: unless-stopped
+    logging: *logs
+    command: ["sh", "-c", "test -f /out/index.json || { pip install -q --root-user-action=ignore pillow && python -I /emoji_pack.py /tmp/src /out; } || { sleep 60; exit 1; }; exec sleep infinity"]
+    volumes:
+      - ./scripts/emoji_pack.py:/emoji_pack.py:ro
+      - emoji:/out
+volumes:
+  data:
+  caddy:
+  emoji:

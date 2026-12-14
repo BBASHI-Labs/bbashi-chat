@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>BBASHI Chat</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+  html, body { height: 100% } * { box-sizing: border-box }
+  body { margin: 0; display: grid; place-items: center; padding: 24px; background: #1d1e21; color: #ececee; font: 15px/1.5 system-ui, "Segoe UI", sans-serif }
+  form { width: 100%; max-width: 380px; display: grid; gap: 12px } img { width: 56px; height: 56px; filter: invert(1); margin-bottom: 6px }
+  h1 { font-size: 22px; margin: 0 } p { margin: 0; color: #a9abb2 } small { color: #a9abb2 }
+  label { font-weight: 600; margin-top: 8px }
+  input { width: 100%; padding: 11px 13px; border: 1px solid #44464d; border-radius: 10px; background: #26282c; color: inherit; font: inherit } input:focus { outline: 2px solid #7088ff; border-color: transparent }
+  button { padding: 11px 18px; border: 0; border-radius: 10px; background: #5a73fb; color: #fff; font: inherit; font-weight: 600; cursor: pointer } button:disabled { opacity: .6; cursor: default }
+  #back { background: none; color: #8ea1ff; font-weight: 400; padding: 4px } #msg { min-height: 1.5em; color: #ff9d8f }
+</style></head>
+<body><form id="f">
+  <img src="build/mark.svg" alt="">
+  <h1>Which chat do you want to open?</h1>
+  <p>BBASHI Chat runs on your friends' own server. Type its address, or paste the invite link you were sent.</p>
+  <label for="a">Address</label>
+  <input id="a" placeholder="chat.example.com" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus aria-describedby="msg">
+  <div id="msg" role="alert"></div>
+  <button id="go">Open</button>
+  <button id="back" type="button" hidden>Back to the chat</button>
+</form>
+<script>
+  const api = window.bbashiDesktop, $ = (i) => document.getElementById(i);
+  api.serverNow().then((s) => { if (s) { $("a").value = s.replace(/^https:\/\//, ""); $("a").select(); $("back").hidden = false; } });
+  $("back").onclick = () => api.serverBack();
+  $("f").onsubmit = async (e) => {
+    e.preventDefault(); $("msg").textContent = ""; $("go").disabled = true; $("go").textContent = "Looking…";
+    const wrong = await api.serverSet($("a").value).catch(() => "Something went wrong. Try again.");
+    $("msg").textContent = wrong; $("go").disabled = false; $("go").textContent = "Open"; if (wrong) $("a").focus();
+  };
+</script></body></html>

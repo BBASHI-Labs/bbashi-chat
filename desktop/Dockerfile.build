@@ -1,0 +1,15 @@
+# Builds and signs the BBASHI Chat Windows app on Linux: electron-builder (with Wine, for the .exe's icon
+# and version details), jsign (Azure Artifact Signing, like helper/), osslsigncode to check the result.
+FROM electronuserland/builder:22-wine-10.26
+RUN apt-get update && apt-get install -y --no-install-recommends openjdk-17-jre-headless osslsigncode curl ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+ARG JSIGN=7.6
+ARG JSIGN_SHA1=843c90ab50bc0da16fc1aac9e2c6bba986dc4a36
+RUN curl -fsSL -o /opt/jsign.jar https://repo1.maven.org/maven2/net/jsign/jsign/$JSIGN/jsign-$JSIGN.jar \
+ && echo "$JSIGN_SHA1  /opt/jsign.jar" | sha1sum -c -
+# Microsoft's code-signing root, pinned (see helper/installer/Dockerfile), for checking the signatures
+ARG MSROOT_SHA256=5367f20c7ade0e2bca790915056d086b720c33c1fa2a2661acf787e3292e1270
+RUN curl -fsSL -o /tmp/root.crt "http://www.microsoft.com/pkiops/certs/Microsoft%20Identity%20Verification%20Root%20Certificate%20Authority%202020.crt" \
+ && echo "$MSROOT_SHA256  /tmp/root.crt" | sha256sum -c - \
+ && openssl x509 -inform der -in /tmp/root.crt -out /tmp/msroot.pem \
+ && cat /etc/ssl/certs/ca-certificates.crt /tmp/msroot.pem > /opt/roots.pem && rm /tmp/root.crt /tmp/msroot.pem

@@ -1,0 +1,38 @@
+{
+  "name": "light-voice-chat",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "Voice, screen sharing and chat for you and your friends, on your own server",
+  "scripts": {
+    "dev": "next dev -H 127.0.0.1 -p ${PORT:-3100}",
+    "build": "next build",
+    "start": "next start -H 127.0.0.1 -p ${PORT:-3100}",
+    "invite": "node scripts/invite.mjs",
+    "livekit": "docker run --rm --name lvc-livekit --network host livekit/livekit-server:v1.9.4 --dev --bind 0.0.0.0 --node-ip ${LIVEKIT_NODE_IP:-127.0.0.1}",
+    "credits": "node scripts/credits.mjs",
+    "predev": "node scripts/copy-noise.mjs",
+    "prebuild": "node scripts/copy-noise.mjs"
+  },
+  "dependencies": {
+    "@livekit/rtc-node": "1.2.2",
+    "@sapphi-red/web-noise-suppressor": "0.4.1",
+    "@simplewebauthn/browser": "14.0.0",
+    "@simplewebauthn/server": "14.1.0",
+    "livekit-client": "2.25.0",
+    "livekit-server-sdk": "2.20.1",
+    "next": "16.4.6",
+    "nodemailer": "10.5.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "@types/nodemailer": "8.0.2",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "typescript": "5.9.3"
+  },
+  "engines": {
+    "node": ">=20.9.0"
+  }
+}

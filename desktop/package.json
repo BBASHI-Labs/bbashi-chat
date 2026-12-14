@@ -1,0 +1,151 @@
+{
+  "name": "bbashi-chat",
+  "productName": "BBASHI Chat",
+  "version": "1.0.0",
+  "description": "BBASHI Chat for Windows, Mac and Linux: the chat.bbashi.com app with push to talk in games, a who-joined overlay and game sound on shares (Windows)",
+  "author": "BBASHI GmbH",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron ."
+  },
+  "dependencies": {
+    "electron-updater": "6.8.12",
+    "uiohook-napi": "1.5.5"
+  },
+  "devDependencies": {
+    "electron": "45.3.2",
+    "electron-builder": "26.18.1"
+  },
+  "build": {
+    "appId": "com.bbashi.chat",
+    "productName": "BBASHI Chat",
+    "copyright": "\u00a9 BBASHI GmbH",
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "keys.cjs",
+      "picker.html",
+      "overlay.html",
+      "offline.html",
+      "server.html",
+      "build/mark.svg",
+      "build/tray-*.png",
+      "package.json",
+      "build/trayTemplate*.png"
+    ],
+    "extraFiles": [
+      {
+        "from": "licenses.txt",
+        "to": "licenses.txt"
+      }
+    ],
+    "npmRebuild": false,
+    "asarUnpack": [
+      "node_modules/uiohook-napi/**"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "BBASHI-Chat-Setup.exe",
+      "signtoolOptions": {
+        "sign": "./sign.cjs",
+        "publisherName": [
+          "BBASHI GmbH"
+        ],
+        "signingHashAlgorithms": [
+          "sha256"
+        ]
+      },
+      "files": [
+        "!node_modules/uiohook-napi/prebuilds/{darwin,linux}-*/**",
+        "!node_modules/uiohook-napi/prebuilds/win32-arm64/**"
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "BBASHI Chat",
+      "uninstallDisplayName": "BBASHI Chat",
+      "include": "build/installer.nsh"
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://github.com/BBASHI-Labs/bbashi-chat/releases/latest/download"
+      }
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.social-networking",
+      "icon": "build/icon-mac.png",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "identity": "BBASHI GmbH (V5V3C4K4B9)",
+      "notarize": true,
+      "artifactName": "BBASHI-Chat-mac.${ext}",
+      "files": [
+        "!node_modules/uiohook-napi/prebuilds/{win32,linux}-*/**"
+      ],
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "BBASHI Chat uses your microphone so your friends can hear you.",
+        "NSCameraUsageDescription": "BBASHI Chat uses your camera when you turn it on in a call.",
+        "NSAppleEventsUsageDescription": "BBASHI Chat needs this for push to talk while other apps are in front."
+      },
+      "x64ArchFiles": "**/node_modules/uiohook-napi/prebuilds/**"
+    },
+    "dmg": {
+      "artifactName": "BBASHI-Chat.dmg",
+      "title": "BBASHI Chat"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Network;Chat;AudioVideo",
+      "icon": "build/icon-linux.png",
+      "artifactName": "BBASHI-Chat.AppImage",
+      "synopsis": "Voice, screens and chat with your friends",
+      "maintainer": "BBASHI GmbH <contact@bbashi.com>",
+      "files": [
+        "!node_modules/uiohook-napi/prebuilds/{win32,darwin}-*/**",
+        "!node_modules/uiohook-napi/prebuilds/linux-{arm64,loong64}/**"
+      ]
+    }
+  }
+}

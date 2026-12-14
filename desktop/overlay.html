@@ -1,0 +1,40 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; font: 14px/1.3 "Segoe UI", system-ui, sans-serif; }
+  #stack { position: fixed; top: 0; right: 0; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; padding: 4px; }
+  .note { display: flex; align-items: center; gap: 10px; background: rgba(24, 25, 28, .92); color: #f2f2f4; padding: 8px 14px 8px 8px;
+    border-radius: 999px; box-shadow: 0 6px 20px rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.08);
+    animation: in .35s cubic-bezier(.2,.8,.2,1) both; max-width: 320px; }
+  .note.out { animation: out .4s ease-in both; }
+  .av { width: 30px; height: 30px; border-radius: 50%; flex: none; display: grid; place-items: center; font-weight: 700; color: #fff; overflow: hidden; }
+  .av img { width: 100%; height: 100%; object-fit: cover; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .join .dot { background: #2fbf71; } .mention .dot { background: #d9a520; } .mention { box-shadow: 0 6px 20px rgba(0,0,0,.35), inset 0 0 0 1px rgba(217,165,32,.5); } .leave .dot { background: #8a8b91; } .share .dot { background: #e5484d; }
+  b { font-weight: 600; }
+  .mention span.t { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } .mention { border-radius: 18px; } span.t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @keyframes in { from { transform: translateX(110%); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes out { to { transform: translateX(110%); opacity: 0; } }
+</style></head>
+<body><div id="stack"></div>
+<script>
+  // "Bora joined voice": slides in at the top right over the game, stays 4 seconds, slides out. Clicks pass through.
+  const COLORS = ["#3aa5a0", "#d6336c", "#e8590c", "#8a6fd6", "#4b6bfb", "#1f9d55", "#c98a00"];
+  const colorOf = (n) => COLORS[[...n].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % COLORS.length];
+  const stack = document.getElementById("stack");
+  window.bbashiDesktop.onNote((n) => {
+    const el = document.createElement("div"); el.className = "note " + (n.kind || "");
+    const av = document.createElement("div"); av.className = "av"; av.style.background = colorOf(n.name || "?");
+    if (n.avatar) { const i = document.createElement("img"); i.src = n.avatar; av.append(i); } else av.textContent = (n.name || "?").slice(0, 1).toUpperCase();
+    const dot = document.createElement("span"); dot.className = "dot";
+    const t = document.createElement("span"); t.className = "t";
+    const name = n.name && n.text.startsWith(n.name) ? n.name : "";
+    if (name) { const b = document.createElement("b"); b.textContent = name; t.append(b, document.createTextNode(n.text.slice(name.length))); } else t.textContent = n.text;
+    el.append(av, t, dot);
+    stack.prepend(el);
+    while (stack.children.length > 3) stack.lastChild.remove();
+    setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 450); }, 4000);
+  });
+</script>
+</body></html>

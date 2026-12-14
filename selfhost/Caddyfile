@@ -1,0 +1,35 @@
+# The only door to the chat from the web. Caddy gets and renews the https certificate for DOMAIN by itself.
+{
+	admin off
+}
+{$DOMAIN} {
+	# headers only a proxy in front may set: never believed when a visitor sends them
+	request_header -X-Lvc-Admin
+	request_header -CF-Connecting-IP
+	# not the live event stream or LiveKit's signalling: those must go out the moment they happen
+	@compressible not path /api/events /rtc /rtc/*
+	encode @compressible zstd gzip
+	@livekit path /rtc /rtc/*
+	handle @livekit {
+		reverse_proxy livekit:7880
+	}
+	handle /emoji/* {
+		root * /srv
+		@missing not file
+		header @missing Cache-Control "no-store"
+		@index {
+			path /emoji/index.json
+			file
+		}
+		header @index Cache-Control "public, max-age=86400"
+		@pics {
+			path /emoji/a/* /emoji/s/*
+			file
+		}
+		header @pics Cache-Control "public, max-age=2592000"
+		file_server
+	}
+	handle {
+		reverse_proxy app:8080
+	}
+}

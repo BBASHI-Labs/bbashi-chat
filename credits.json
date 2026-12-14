@@ -1,0 +1,28 @@
+[
+  { "title": "Voice and screens", "items": [
+    { "name": "LiveKit", "by": "LiveKit, Inc.", "url": "https://livekit.io", "license": "Apache 2.0", "what": "carries everyone's voice, camera and screen" },
+    { "name": "RNNoise", "by": "Jean-Marc Valin, Mozilla, Xiph.Org", "url": "https://github.com/xiph/rnnoise", "license": "BSD", "what": "removes background noise from the microphone" },
+    { "name": "web-noise-suppressor", "by": "翠 / green", "url": "https://github.com/sapphi-red/web-noise-suppressor", "license": "MIT", "what": "brings RNNoise to the browser (with rnnoise-wasm by Shiguredo, Apache 2.0)" },
+    { "name": "FFmpeg", "by": "the FFmpeg developers", "url": "https://ffmpeg.org", "license": "LGPL / GPL", "what": "turns call recordings into sound files" },
+    { "name": "Scriberr", "by": "Rishikanth Chandrasekaran and contributors", "url": "https://github.com/rishikanthc/Scriberr", "license": "MIT", "what": "writes the transcripts, as a separate program (optional)" }
+  ] },
+  { "title": "Look", "items": [
+    { "name": "Noto Emoji Animation", "by": "Google", "url": "https://googlefonts.github.io/noto-emoji-animation/", "license": "CC BY 4.0", "what": "the animated emoji, made smaller for chat" }
+  ] },
+  { "title": "The app", "items": [
+    { "name": "Next.js", "by": "Vercel", "url": "https://nextjs.org", "license": "MIT", "what": "runs the site" },
+    { "name": "React", "by": "Meta and contributors", "url": "https://react.dev", "license": "MIT", "what": "draws the screens" },
+    { "name": "Node.js", "by": "the OpenJS Foundation and contributors", "url": "https://nodejs.org", "license": "MIT", "what": "runs the server" },
+    { "name": "SQLite", "by": "D. Richard Hipp and contributors", "url": "https://sqlite.org", "license": "public domain", "what": "keeps the messages" },
+    { "name": "Caddy", "by": "Matt Holt and contributors", "url": "https://caddyserver.com", "license": "Apache 2.0", "what": "the front door of the server" },
+    { "name": "SimpleWebAuthn", "by": "Matthew Miller", "url": "https://simplewebauthn.dev", "license": "MIT", "what": "signing in with a passkey" },
+    { "name": "Nodemailer", "by": "Andris Reinman", "url": "https://nodemailer.com", "license": "MIT-0", "what": "sends the sign-in emails" }
+  ] },
+  { "title": "Desktop apps", "items": [
+    { "name": "Electron", "by": "the OpenJS Foundation and contributors", "url": "https://www.electronjs.org", "license": "MIT", "what": "the app's window (with Chromium)" },
+    { "name": "electron-builder and electron-updater", "by": "Vladimir Krivosheev and contributors", "url": "https://www.electron.build", "license": "MIT", "what": "the installers and updates" },
+    { "name": "libuiohook", "by": "Alexander Barker", "url": "https://github.com/kwhat/libuiohook", "license": "LGPL 3.0", "what": "push to talk inside games" },
+    { "name": "uiohook-napi", "by": "Alexander Drozdov", "url": "https://github.com/SnosMe/uiohook-napi", "license": "MIT", "what": "connects libuiohook to the app" },
+    { "name": "systray, websocket, go and dbus", "by": "Fyne, Coder, the Go Authors, Georg Reinke", "url": "https://go.dev", "license": "Apache 2.0, ISC, BSD", "what": "the small push-to-talk helper for Windows" }
+  ] }
+]

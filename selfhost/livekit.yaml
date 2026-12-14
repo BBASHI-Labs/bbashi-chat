@@ -1,0 +1,11 @@
+# Voice, cameras and screens. Keys come from LIVEKIT_KEYS, the public address from livekit.sh.
+port: 7880              # signalling: only reached through the proxy (not published)
+rtc:
+  udp_port: 7882        # all sound and pictures on one port
+  tcp_port: 7881        # for networks that block UDP
+  use_external_ip: false
+logging:
+  level: info
+webhook:                # tells the app the moment someone joins, leaves or shares
+  api_key: webhook
+  urls: ["http://app:8080/api/livekit"]

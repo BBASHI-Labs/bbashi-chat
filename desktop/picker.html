@@ -1,0 +1,54 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Share your screen</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+  body { margin: 0; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; background: #1d1e21; color: #e8e8ea; display: flex; flex-direction: column; height: 100vh; }
+  header { padding: 14px 18px 6px; } h1 { font-size: 17px; margin: 0 0 4px; } p { margin: 0; color: #9a9ba1; font-size: 13px; }
+  .tabs { display: flex; gap: 6px; padding: 10px 18px 0; } .tabs button { background: #2d2f34; color: #9a9ba1; border: 0; padding: 6px 14px; border-radius: 8px; font: inherit; cursor: pointer; }
+  .tabs button.on { background: #7088ff; color: #fff; }
+  .grid { flex: 1; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; padding: 14px 18px; align-content: start; }
+  .src { background: #232428; border: 2px solid transparent; border-radius: 10px; padding: 8px; cursor: pointer; text-align: left; color: inherit; font: inherit; }
+  .src:hover { border-color: #3a3c42; } .src.on { border-color: #7088ff; }
+  .src img.t { width: 100%; aspect-ratio: 16/9; object-fit: contain; background: #000; border-radius: 6px; display: block; }
+  .src div { display: flex; gap: 6px; align-items: center; margin-top: 6px; font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .src img.i { width: 16px; height: 16px; flex: none; }
+  footer { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-top: 1px solid #2f3136; }
+  label { display: flex; gap: 8px; align-items: center; cursor: pointer; } input { accent-color: #7088ff; width: 16px; height: 16px; }
+  footer .sp { flex: 1; } footer button { border: 0; border-radius: 8px; padding: 8px 18px; font: inherit; font-weight: 600; cursor: pointer; }
+  .go { background: #7088ff; color: #fff; } .go:disabled { opacity: .4; cursor: default; } .no { background: #2d2f34; color: #e8e8ea; }
+</style></head>
+<body>
+<header><h1>Share your screen</h1><p>Pick a game or window, or your whole screen. With sound on, your friends hear your computer's sound too.</p></header>
+<div class="tabs"><button data-t="window" class="on">Games and windows</button><button data-t="screen">Entire screen</button></div>
+<div class="grid" id="grid"></div>
+<footer><label><input type="checkbox" id="sound" checked> Share sound</label><span class="sp"></span>
+  <button class="no" id="no">Cancel</button><button class="go" id="go" disabled>Share</button></footer>
+<script>
+  let list = [], tab = "window", picked = null;
+  const grid = document.getElementById("grid"), go = document.getElementById("go");
+  function draw() {
+    grid.textContent = "";
+    for (const s of list.filter((x) => (tab === "screen") === x.screen)) {
+      const b = document.createElement("button"); b.className = "src" + (picked === s.id ? " on" : "");
+      const t = document.createElement("img"); t.className = "t"; if (s.thumb && s.thumb.length > 40) t.src = s.thumb; else t.alt = ""; b.append(t);
+      const d = document.createElement("div");
+      if (s.icon) { const i = document.createElement("img"); i.className = "i"; i.src = s.icon; d.append(i); }
+      d.append(document.createTextNode(s.name)); b.append(d);
+      b.onclick = () => { picked = s.id; go.disabled = false; draw(); };
+      b.ondblclick = () => { picked = s.id; share(); };
+      grid.append(b);
+    }
+  }
+  const share = () => picked && window.bbashiDesktop.pick({ id: picked, sound: document.getElementById("sound").checked });
+  document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => { tab = b.dataset.t; document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b)); draw(); });
+  go.onclick = share;
+  document.getElementById("no").onclick = () => window.bbashiDesktop.pick(null);
+  addEventListener("keydown", (e) => { if (e.key === "Escape") window.bbashiDesktop.pick(null); if (e.key === "Enter") share(); });
+  window.bbashiDesktop.onSources((d) => {
+    list = d.list;
+    if (!d.canSound) { document.getElementById("sound").checked = false; document.getElementById("sound").parentElement.style.display = "none";
+      document.querySelector("header p").textContent = "Pick a game or window, or your whole screen."; }
+    draw();
+  });
+</script>
+</body></html>

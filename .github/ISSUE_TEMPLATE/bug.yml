@@ -1,0 +1,29 @@
+name: Something doesn't work
+description: Report a bug in the chat, the desktop app or the install
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Installing or connecting? Look at [When something doesn't work](https://github.com/BBASHI-Labs/bbashi-chat/blob/main/docs/install.md#when-something-doesnt-work) first. **Never paste passwords, invite links or your .env file here.**"
+  - type: textarea
+    id: what
+    attributes: { label: What happened, description: "And what did you expect instead?" }
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes: { label: How to make it happen again, placeholder: "1. Join a voice channel\n2. ..." }
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options: [In the browser, Desktop app on Windows, Desktop app on Mac, Desktop app on Linux, On a phone, Installing or running the server]
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: Version, description: "Click the version next to the chat's name.", placeholder: v1.166 }
+  - type: input
+    id: system
+    attributes: { label: Browser or server, placeholder: "Firefox 150 on Windows 11, or: server on Debian 13" }
+  - type: textarea
+    id: logs
+    attributes: { label: Messages or logs, description: "For the server: docker compose logs --tail 50 app (or proxy, livekit). Remove names and addresses you don't want public.", render: text }

@@ -1,0 +1,72 @@
+import { NextResponse } from "next/server";
+import { viewer } from "@/lib/access";
+import { deleteAccount, getSettings, identitiesOf, passkeysOf, passwordOk, saveSettings, setPassword, statsOf, viaOf, waysIn } from "@/lib/accounts";
+import { emailToken, signOut, siteOrigin, take, validEmail } from "@/lib/auth";
+import { accountByEmail } from "@/lib/accounts";
+import { sendLink } from "@/lib/mail";
+import { providers } from "@/lib/oauth";
+import { publish } from "@/lib/events";
+import { rightTry, tooMany, wrongTry } from "@/lib/limit";
+import { site } from "@/lib/site";
+
+// Your account: what Settings shows (GET), your synced settings and password/email changes (PATCH),
+// and deleting it (DELETE). Guests get { account: null } and which sign-in buttons exist.
+export async function GET() {
+  const v = await viewer();
+  const base = { providers: providers(), letIn: v.ok };
+  if (!v.account) return NextResponse.json({ account: null, ...base });
+  const a = v.account;
+  return NextResponse.json({
+    account: { id: a.id, name: a.name, email: a.email, emailOk: a.emailOk, hasPassword: a.hasPassword, created: a.created },
+    settings: getSettings(a.id), passkeys: passkeysOf(a.id).map((p) => ({ id: p.id, label: p.label, created: p.created })),
+    linked: identitiesOf(a.id), via: viaOf(a.id), resetting: !!take(`reset:${a.id}`, true), stats: statsOf(a.id), ...base,
+  });
+}
+
+export async function PATCH(req: Request) {
+  const v = await viewer();
+  if (!v.account) return new Response("Sign in first.", { status: 401 });
+  const a = v.account;
+  const body = await req.json().catch(() => ({}));
+  if (body.settings) return NextResponse.json({ at: saveSettings(a.id, body.settings) });
+  if ("password" in body) {
+    const pw = body.password === null ? null : String(body.password ?? "");
+    const resetting = !!take(`reset:${a.id}`, true);   // came in by a "forgot password" link in the last 15 minutes
+    if (a.hasPassword && !resetting) {   // changing or removing one needs the current one
+      const wait = tooMany("account", req);
+      if (wait) return new Response(wait, { status: 429 });
+      if (!passwordOk(a.id, String(body.current ?? ""))) { wrongTry("account", req); return new Response("Your current password isn't right.", { status: 403 }); }
+      rightTry("account", req);
+    }
+    if (pw === null) {
+      if (waysIn(a.id) <= 1) return new Response("That's your only way to sign in: add a passkey or email first.", { status: 400 });
+      setPassword(a.id, null);
+    } else {
+      if (pw.length < 8) return new Response("Use at least 8 characters.", { status: 400 });
+      setPassword(a.id, pw);
+      if (resetting) take(`reset:${a.id}`);
+    }
+    return NextResponse.json({ ok: true });
+  }
+  if ("email" in body) {
+    const email = String(body.email ?? "").trim().toLowerCase();
+    if (!validEmail(email)) return new Response("That doesn't look like an email address.", { status: 400 });
+    const other = accountByEmail(email);
+    if (other && other.id !== a.id) return new Response("That email belongs to another account.", { status: 409 });
+    const link = `${siteOrigin(req)}/auth/email?t=${emailToken(email, "verify", { account: a.id })}`;
+    try {
+      const dev = await sendLink(email, `Confirm your email for ${site().name}`, `Confirm this address for ${a.name}'s account, so you can sign in with an email link.`, "Confirm my email", link);
+      return NextResponse.json({ sent: true, ...(dev ? { devLink: dev } : {}) });
+    } catch (e) { return new Response((e as Error).message || "Couldn't send the email.", { status: 503 }); }
+  }
+  return new Response("Nothing to change.", { status: 400 });
+}
+
+export async function DELETE(req: Request) {
+  const v = await viewer();
+  if (!v.account) return new Response("Sign in first.", { status: 401 });
+  if ((await req.json().catch(() => ({}))).confirm !== v.account.name) return new Response("Type your name to confirm.", { status: 400 });
+  deleteAccount(v.account.id);
+  publish({ type: "ranks" });
+  return signOut(NextResponse.json({ ok: true }));
+}

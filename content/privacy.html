@@ -1,0 +1,54 @@
+<!-- A starting point, not legal advice. Whoever runs a server is responsible for what it keeps: check that this is true
+     for yours, and write your own in site/privacy.html in the data folder (it is used instead of this one). See lib/pages.ts. -->
+<h1>Privacy at {{name}}</h1>
+<p>{{name}} is a small private voice, screen-share and chat app for a group of friends, run by {{#operator}}{{operator}}{{/operator}}{{^operator}}the site owner{{/operator}}. This page says in plain words what it keeps about you.</p>
+<h2>What we keep</h2>
+<ul>
+  <li>The name you use, the messages and files you send, and your profile picture if you add one.</li>
+  <li>With an account: your email address (if you sign up with one), a scrambled form of your password (never the password itself), your passkeys' public keys, and which Discord, Google, Apple or Microsoft account you linked (only its ID, to recognise you).</li>
+  <li>Your settings, if you have an account, so they follow you to your devices.</li>
+  <li>How long you've been in voice and on which days you came by, for your rank.</li>
+  <li>Reports: who reported which message, and why.</li>
+  <li>Simple counts for the site owner (how many people, messages and hours in voice per week).</li>
+  <li>Technical logs of the server, which can include IP addresses, for security and to fix problems: kept small, and the oldest are thrown away by themselves.</li>
+  <li>When you agreed to the terms of use (with an account).</li>
+  <li>Call recordings, only when someone in a private channel records its call (see below).</li>
+</ul>
+<h2>Call recordings</h2>
+<ul>
+  <li>Only private channels can be recorded, and only voices (no screens or cameras). Anyone in the channel can start one; only they can stop it.</li>
+  <li>Nobody is recorded without knowing: everyone in the call sees a red Recording sign the whole time, and anyone joining later is asked first and can decide not to join.</li>
+  <li>The recording goes into that channel's chat, where only its members (and the site owner, as above) can open it. If transcripts are switched on, so does a written one (who said what).</li>
+  <li>Transcripts are made by a program the site owner runs; the copy made for writing it down is deleted straight after.</li>
+  <li>Recordings and transcripts are deleted by themselves after 30 days; whoever started one can delete it sooner.</li>
+</ul>
+<h2>What we don't</h2>
+<ul>
+  <li>Calls and screen shares are not recorded unless someone in a private channel starts a recording, which everyone in the call sees (above); otherwise they go between you and your friends through our server and are gone.</li>
+  <li>No ads, no trackers, no analytics; nothing is sold or shared.</li>
+  <li>Discord, Google, Apple and Microsoft only tell us that it's you (and your name and picture if you allow it); we don't see your password there or anything else in those accounts.</li>
+  <li>Noise removal runs on your own device; your sound isn't sent anywhere for it.</li>
+</ul>
+<h2>Who can see what</h2>
+<ul>
+  <li>Messages in a channel are seen by the people who can open that channel. Private channels are hidden from everyone else.</li>
+  <li>The site owner can look into any channel, private ones too, when something is reported or seems wrong; members see when they're there. That's how the <a href="/rules">house rules</a> are kept.</li>
+</ul>
+<h2>Where</h2>
+<p>Everything is kept on the server run by {{#operator}}{{operator}}{{/operator}}{{^operator}}the site owner{{/operator}}{{#place}} ({{place}}){{/place}}. Calls and screen shares go through that server too.</p>
+<h2>Your choices</h2>
+<ul>
+  <li>Change your name, picture, password or sign-in ways in your profile; delete your own messages any time.</li>
+  <li>Delete your account in your profile (Account → Delete account): your rank, settings and sign-ins go; messages you wrote stay (as in any group chat) unless you delete them first.</li>
+</ul>
+<h2>How long</h2>
+<ul>
+  <li>Messages and files: until they're deleted (by you, or by the site owner under the house rules).</li>
+  <li>Account data: until you delete your account. Logs: until newer ones replace them. Call recordings and transcripts: 30 days at most.</li>
+  <li>Cookies: only the ones that let you in and keep you signed in. No tracking cookies.</li>
+</ul>
+<h2>Your rights</h2>
+<p>You can ask what we have about you, and have it corrected or deleted, under the data protection law that applies to you. {{#contact}}Write to <a href="mailto:{{contact}}">{{contact}}</a>.{{/contact}}{{^contact}}Ask the site owner.{{/contact}}</p>
+{{#contact}}<h2>Contact</h2>
+<p>Questions or a request about your data: <a href="mailto:{{contact}}">{{contact}}</a>{{#operator}} · {{operator}}{{/operator}}{{#place}}, {{place}}{{/place}}</p>
+{{/contact}}<p><small>Animated emoji: <a href="https://googlefonts.github.io/noto-emoji-animation/" target="_blank" rel="noreferrer">Noto Emoji Animation</a> by Google, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>, made smaller for chat. Emoji and stickers you add are kept with the chat; whoever added one can remove it.</small></p>
