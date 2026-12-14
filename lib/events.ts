@@ -2,6 +2,7 @@
 // in which voice channel. Presence is read from LiveKit when its webhooks say something changed (and every 30 s as a safety net).
 import { EventEmitter } from "node:events";
 import { voicePresence, type Presence } from "./livekit";
+import { mayBeInCall } from "./callguard";
 import { accountByName, addVoice, allRanks, markDay } from "./accounts";
 
 export type LiveEvent =
@@ -93,7 +94,7 @@ function countVoice(p: Presence) {
 
 export async function refreshPresence() {
   try {
-    const p = await voicePresence();
+    const p = await voicePresence(mayBeInCall);
 
     const s = JSON.stringify(p);
     if (s !== hub.last) { hub.last = s; hub.presence = p; publish({ type: "presence", presence: p }); }

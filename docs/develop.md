@@ -43,6 +43,13 @@ There is no password set then, so come in with an invite link:
 
 Who may see or change a channel is decided in one place, `lib/access.ts`. If you add something that concerns a channel, use `requireChannel()` from there.
 
+A few more rules keep it safe:
+
+- Who may be in a call is checked again every time someone joins (`lib/callguard.ts`), by the id in their identity, never by name.
+- Anything people could guess or send too often goes through `lib/limit.ts`. Read the request first, then count.
+- `proxy.ts` refuses changes sent by other websites.
+- Channel and account numbers are never used twice (`nextId()` in `lib/db.ts`).
+
 ## Send us a change
 
 Found a bug or have an idea? [Tell us first](https://github.com/BBASHI-Labs/bbashi-chat/issues/new/choose), so you don't build something we can't take. Keep a change small, say what it does for the people using it, and make sure `npm run build` passes.

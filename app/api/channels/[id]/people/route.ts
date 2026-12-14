@@ -41,7 +41,7 @@ export async function POST(req: Request, ctx: Ctx) {
   if (b.seen) { markMemberSeen(ch.id, me.id); return new Response(null, { status: 204 }); }
   if (b.leave) {
     if (ch.owner === me.id) return new Response("You own it: hand it to someone first, or delete it.", { status: 400 });
-    removeMember(ch.id, me.id); await removeFromRoom(ch.id, me.name); return done();
+    removeMember(ch.id, me.id); await removeFromRoom(ch.id, `a${me.id}`); return done();
   }
   if (b.add !== undefined) {
     if (!canAddPeople(ch, who)) return new Response("Only the owner can add people here.", { status: 403 });
@@ -54,7 +54,7 @@ export async function POST(req: Request, ctx: Ctx) {
   if (b.remove !== undefined) {
     const p = accountByName(String(b.remove));
     if (!p || p.id === ch.owner) return new Response("They can't be removed.", { status: 400 });
-    removeMember(ch.id, p.id); await removeFromRoom(ch.id, p.name); return done();
+    removeMember(ch.id, p.id); await removeFromRoom(ch.id, `a${p.id}`); return done();
   }
   if (b.invite === "new") { setChannelInvite(ch.id, randomBytes(12).toString("base64url"), Date.now() + WEEK); return done(); }
   if (b.invite === "off") { setChannelInvite(ch.id, null, null); return done(); }

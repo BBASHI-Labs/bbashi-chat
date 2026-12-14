@@ -9,7 +9,7 @@ x-logs: &logs
   options: { max-size: "5m", max-file: "2" }
 services:
   proxy:
-    image: caddy:2.10.2-alpine
+    image: caddy:2.11.9-alpine
     restart: unless-stopped
     logging: *logs
     ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443", "${HTTPS_PORT:-443}:443/udp"]
@@ -22,6 +22,7 @@ services:
   app:
     build: .
     image: bbashi-chat:latest
+    mem_limit: 1500m
     restart: unless-stopped
     logging: *logs
     volumes: ["data:/data"]
@@ -62,7 +63,7 @@ services:
       SCRIBERR_DEVICE: ${SCRIBERR_DEVICE:-cuda}
       SCRIBERR_MODEL: ${SCRIBERR_MODEL:-}
   livekit:
-    image: livekit/livekit-server:v1.9.4
+    image: livekit/livekit-server:v1.14.0
     restart: unless-stopped
     logging: *logs
     entrypoint: ["sh", "/livekit.sh"]

@@ -6,6 +6,7 @@ import path from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { requireChannel } from "@/lib/access";
+import { ownPage } from "@/lib/ownpage";
 import { FILES_DIR, addMessage } from "@/lib/db";
 import { publish } from "@/lib/events";
 
@@ -15,6 +16,7 @@ export const MAX_UPLOAD = Number(process.env.MAX_UPLOAD_MB ?? 200) * 1024 * 1024
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function POST(req: Request, ctx: Ctx) {
+  if (!ownPage(req)) return new Response("Only from the chat itself.", { status: 403 });   // (proxy.ts does this for the rest)
   const id = Number((await ctx.params).id);
   const ok = await requireChannel(id, { takePart: true });
   if (ok instanceof Response) return ok;

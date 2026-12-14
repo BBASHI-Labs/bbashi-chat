@@ -86,6 +86,22 @@ export function db(): DatabaseSync {
   return d;
 }
 
+/** The next number for a channel or an account. Never one that was used before: what's left of a deleted one (a guest's
+ *  invitation, an email link, a call ticket) would work for the next one with its number. The highest number ever given
+ *  out is kept in `ids`; the first time, it's the highest one found anywhere. */
+export function nextId(kind: "channels" | "accounts"): number {
+  const d = db();
+  d.exec("CREATE TABLE IF NOT EXISTS ids (kind TEXT PRIMARY KEY, n INTEGER NOT NULL)");
+  const top = (t: string, c: string) => (hasTable(t) ? (d.prepare(`SELECT MAX(${c}) AS n FROM ${t}`).get() as { n: number | null }).n ?? 0 : 0);
+  const known = (d.prepare("SELECT n FROM ids WHERE kind = ?").get(kind) as { n: number } | undefined)?.n ?? 0;
+  const n = 1 + Math.max(known, ...(kind === "channels"
+    ? [top("channels", "id"), top("messages", "channel"), top("guest_passes", "channel"), top("reports", "channel"), top("recordings", "channel"), top("channel_members", "channel")]
+    : [top("accounts", "id"), top("channels", "owner"), top("guest_passes", "by"), top("channel_members", "account"), top("email_tokens", "account")]));
+  d.prepare("INSERT INTO ids (kind, n) VALUES (?, ?) ON CONFLICT(kind) DO UPDATE SET n = excluded.n").run(kind, n);
+  return n;
+}
+export const hasTable = (t: string) => !!db().prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t);
+
 type Raw = { id: number; name: string; lock: string | null; created: number; creator: string | null; look: string | null;
   kind: string; owner: number | null; invite: string | null; invite_until: number | null; members_add: number };
 /** Only known icons, colours and switches get through, whatever a page sends. */
@@ -118,7 +134,7 @@ export function getChannel(id: number): ChannelRow | undefined {
 
 export function createChannel(name: string, creator: string, look: Look, kind: "public" | "private" = "public", owner: number | null = null): ChannelRow {
   const created = Date.now();
-  const r = db().prepare("INSERT INTO channels (name, created, creator, look, kind, owner) VALUES (?, ?, ?, ?, ?, ?)").run(name, created, creator, JSON.stringify(look), kind, owner);
+  const r = db().prepare("INSERT INTO channels (id, name, created, creator, look, kind, owner) VALUES (?, ?, ?, ?, ?, ?, ?)").run(nextId("channels"), name, created, creator, JSON.stringify(look), kind, owner);
   return getChannel(Number(r.lastInsertRowid))!;
 }
 export function setChannelKind(id: number, kind: "public" | "private") { db().prepare("UPDATE channels SET kind = ? WHERE id = ?").run(kind, id); }
@@ -178,6 +194,12 @@ export function renameChannel(id: number, name: string) {
 
 export function deleteChannel(id: number): string[] {
   const files = db().prepare("SELECT file_id FROM messages WHERE channel = ? AND file_id IS NOT NULL").all(id) as { file_id: string }[];
+  db().prepare("DELETE FROM reactions WHERE message IN (SELECT id FROM messages WHERE channel = ?)").run(id);
+  db().prepare("DELETE FROM reports WHERE channel = ?").run(id);
+  if (hasTable("guest_passes")) {   // its guests' invitations end with it
+    db().prepare("DELETE FROM guest_devices WHERE pass IN (SELECT id FROM guest_passes WHERE channel = ?)").run(id);
+    db().prepare("DELETE FROM guest_passes WHERE channel = ?").run(id);
+  }
   db().prepare("DELETE FROM messages WHERE channel = ?").run(id);
   db().prepare("DELETE FROM channels WHERE id = ?").run(id);
   db().prepare("DELETE FROM channel_members WHERE channel = ?").run(id);

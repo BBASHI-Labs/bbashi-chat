@@ -6,7 +6,7 @@
 //   - screen sharing with our own picker, with the computer's sound for windows too (Windows loopback)
 //   - a tray icon (green dot in a call); closing the window keeps it running there, like Discord
 //   - updates itself from the project's GitHub releases, else from chat.bbashi.com (signed by BBASHI GmbH)
-const { app, BrowserWindow, Tray, Menu, ipcMain, session, shell, desktopCapturer, screen, nativeImage, systemPreferences, net } = require("electron");
+const { app, BrowserWindow, Tray, Menu, ipcMain, session, shell, desktopCapturer, screen, nativeImage, systemPreferences, net, dialog } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const { pathToFileURL } = require("node:url");
@@ -16,6 +16,11 @@ const MAC = process.platform === "darwin";
 const HOME = "https://chat.bbashi.com";   // our own chat: apps from before the server could be chosen stay on it; updates come from here when GitHub doesn't answer
 // Sign-in pages the window may open itself (everything else opens in the normal browser).
 const SIGN_IN_HOSTS = ["discord.com", "accounts.google.com", "appleid.apple.com", "login.microsoftonline.com", "login.live.com", "account.live.com"];
+
+/** Opens a link in the normal browser (or mail program). Only these kinds: others can start programs or reach other computers. */
+function openOutside(url) {
+  try { if (["https:", "http:", "mailto:"].includes(new URL(url).protocol)) void shell.openExternal(url); } catch {}
+}
 
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }
 app.setAppUserModelId("com.bbashi.chat");
@@ -60,7 +65,7 @@ function createWindow() {
   // anything else goes to the normal browser.
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url === "about:blank" || isOurs(url)) return { action: "allow", overrideBrowserWindowOptions: { autoHideMenuBar: true, icon: asset("tray-idle.png") } };
-    void shell.openExternal(url);
+    openOutside(url);
     return { action: "deny" };
   });
   win.webContents.on("will-navigate", (e, url) => {
@@ -69,7 +74,7 @@ function createWindow() {
     // has no back button), and it closes by itself once you're signed in
     if (u.origin === ORIGIN && u.pathname.startsWith("/api/account/oauth/")) { e.preventDefault(); signInWindow(url); return; }
     if (u.origin === ORIGIN || SIGN_IN_HOSTS.some((h) => u.hostname === h || u.hostname.endsWith("." + h))) return;
-    e.preventDefault(); void shell.openExternal(url);
+    e.preventDefault(); openOutside(url);
   });
 }
 
@@ -144,7 +149,7 @@ function signInWindow(url) {
   const back = (_e, to) => { try { const u = new URL(to); if (u.origin === ORIGIN && !u.pathname.startsWith("/api/account/oauth/")) done(to); } catch {} };
   authWin.webContents.on("did-navigate", back);
   authWin.webContents.on("did-redirect-navigation", back);
-  authWin.webContents.setWindowOpenHandler(({ url: u }) => { void shell.openExternal(u); return { action: "deny" }; });
+  authWin.webContents.setWindowOpenHandler(({ url: u }) => { openOutside(u); return { action: "deny" }; });
   authWin.on("closed", () => { authWin = null; });
   authWin.loadURL(url);
 }
@@ -275,8 +280,9 @@ function pickSource(sources) {
     });
     let done = false;
     const finish = (v) => { if (done) return; done = true; resolve(v); if (pickerWin && !pickerWin.isDestroyed()) pickerWin.close(); pickerWin = null; };
-    ipcMain.once("picked", (_e, v) => finish(v));
-    pickerWin.on("closed", () => finish(null));
+    const picked = (e, v) => { if (pickerWin && e.sender === pickerWin.webContents) finish(v); };   // only this window decides, never the page
+    ipcMain.on("picked", picked);
+    pickerWin.on("closed", () => { ipcMain.removeListener("picked", picked); finish(null); });
     pickerWin.loadFile(path.join(__dirname, "picker.html"));
     pickerWin.webContents.once("did-finish-load", () => pickerWin.webContents.send("sources", { canSound: process.platform === "win32", list: srcList(sources) }));
   });
@@ -287,11 +293,28 @@ function pickSource(sources) {
 const srcList = (sources) => sources.map((s) => ({ id: s.id, name: s.name, screen: s.id.startsWith("screen:"), thumb: s.thumbnail.toDataURL(), icon: s.appIcon?.toDataURL() ?? null }));
 let pagePick = null;   // { id, sound, at }
 ipcMain.handle("share-sources", async (e) => {
-  if (!fromSite(e)) return null;
+  if (!fromSite(e) || !(await allowed())) return null;
   const sources = await desktopCapturer.getSources({ types: ["screen", "window"], thumbnailSize: { width: 320, height: 180 }, fetchWindowIcons: true });
   return { canSound: process.platform === "win32", list: srcList(sources) };
 });
 ipcMain.on("share-choose", (e, v) => { if (fromSite(e) && v && typeof v.id === "string") pagePick = { id: v.id, sound: !!v.sound, at: Date.now() }; });
+
+// The chat's page can ask for the microphone, camera and screen. Our own chat may; any other server only after the person
+// said so here, in the app (asked once per server): a page could otherwise look at the screen without anyone noticing.
+let asking = null, saidNo = { origin: null, at: 0 };
+function allowed(origin = ORIGIN) {
+  if (!origin || origin !== ORIGIN) return Promise.resolve(false);
+  if (origin === HOME || settings.trusted?.includes(origin)) return Promise.resolve(true);
+  if (saidNo.origin === origin && Date.now() - saidNo.at < 30_000) return Promise.resolve(false);   // don't ask again right away
+  return (asking ??= dialog.showMessageBox(win, {
+    type: "question", buttons: ["Allow", "Don't allow"], defaultId: 1, cancelId: 1, noLink: true, title: "BBASHI Chat",
+    message: `Allow ${new URL(origin).host} to use your microphone, camera and screen?`,
+    detail: "It needs them for calls. Only allow a chat run by someone you trust: after this, it can use them without asking again.",
+  }).then(({ response }) => {
+    if (response === 0) { settings.trusted = [...new Set([...(settings.trusted ?? []), origin])]; saveSettings(); return true; }
+    saidNo = { origin, at: Date.now() }; return false;
+  }).catch(() => false).finally(() => { asking = null; }));
+}
 
 let updaterWired = false, readyVersion = null;
 function restartToUpdate() {
@@ -340,10 +363,14 @@ async function checkUpdates() {
 app.whenReady().then(() => {
   // camera, mic, screens and notifications for our site; nothing for anyone else
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => {
-    cb(new URL(details.requestingUrl || wc.getURL()).origin === ORIGIN && ["media", "display-capture", "notifications", "clipboard-sanitized-write", "fullscreen"].includes(perm));
+    const origin = new URL(details.requestingUrl || wc.getURL()).origin;
+    if (origin !== ORIGIN) return cb(false);
+    if (perm === "media") return void allowed(origin).then(cb);
+    cb(["display-capture", "notifications", "clipboard-sanitized-write", "fullscreen"].includes(perm));
   });
   session.defaultSession.setDisplayMediaRequestHandler(async (req, cb) => {
     try {
+      if (!isOurs(req.securityOrigin) || !(await allowed())) return cb({});
       const sources = await desktopCapturer.getSources({ types: ["screen", "window"], thumbnailSize: { width: 320, height: 180 }, fetchWindowIcons: true });
       // picked in the page a moment ago (and still there): use it; otherwise our picker window
       const early = pagePick && Date.now() - pagePick.at < 20_000 && sources.some((s) => s.id === pagePick.id) ? pagePick : null;

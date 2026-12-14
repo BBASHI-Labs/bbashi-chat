@@ -53,7 +53,7 @@ It asks for:
 2. **What your chat is called.**
 3. **Who runs it**, shown on the privacy page. You can leave it empty.
 4. **An email address** for questions and reports. You can leave it empty.
-5. **The password your friends type to get in.** Press Enter to get a random one.
+5. **The password your friends type to get in.** Press Enter to get a random one, or choose your own with at least 8 characters. Don't use a name people could guess, like the chat's or your own.
 
 The first start takes a few minutes. At the end it shows your address and the password.
 

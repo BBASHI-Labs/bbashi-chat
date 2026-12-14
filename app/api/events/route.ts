@@ -1,6 +1,7 @@
 import { canOpen, isSiteOwner, viewer, whoOf } from "@/lib/access";
 import { passLive } from "@/lib/guests";
-import { accountById, isBlockedId } from "@/lib/accounts";
+import { SESSION_COOKIE, sessionLive } from "@/lib/accounts";
+import { cookies } from "next/headers";
 import { getChannel } from "@/lib/db";
 import { currentPresence, currentViewers, dropViewer, setViewer, subscribe, type LiveEvent } from "@/lib/events";
 import { recordingsNow, startSweep } from "@/lib/recorder";
@@ -12,6 +13,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const v = await viewer();
   if (!v.ok || !v.name) return new Response("Sign in first.", { status: 401 });
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const me = v.name, who = whoOf(v), owner = isSiteOwner(v.account);
   // Private channels exist only for the people in them (and the site owner): checked on every event, so being
   // added or removed takes effect at once.
@@ -31,9 +33,9 @@ export async function GET(req: Request) {
       send({ type: "viewers", viewers: only(currentViewers()) });
       send({ type: "recording", recording: only(recordingsNow()) });
       startSweep();   // once per server start: finish interrupted recordings, delete old ones hourly
-      // A guest whose pass was removed or ran out, or someone the site owner blocked or removed: told once (the page
-      // reloads and says so), then cut off.
-      const out = () => { if (v.guest ? passLive(v.guest.id) : !v.account || (accountById(v.account.id) && !isBlockedId(v.account.id))) return false; send({ type: "guest-out" }); stop(); try { c.close(); } catch {} return true; };
+      // A guest whose pass was removed or ran out, or an account that was blocked, removed or signed out on this device:
+      // told once (the page reloads and says so), then cut off.
+      const out = () => { if (v.guest ? passLive(v.guest.id) : !v.account || sessionLive(token)) return false; send({ type: "guest-out" }); stop(); try { c.close(); } catch {} return true; };
       const unsub = subscribe((e) => {
         if (out()) return;
         if (e.type === "message" || e.type === "message-update") { if (sees(e.message.channelId)) send(e); return; }

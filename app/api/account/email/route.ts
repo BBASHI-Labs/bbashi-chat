@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { cleanName } from "@/lib/access";
-import { accountByEmail, accountById, createAccount, nameTaken, setEmail } from "@/lib/accounts";
+import { cleanName, viewer } from "@/lib/access";
+import { accountByEmail, accountById, createAccount, nameTaken, onlyByEmail, setEmail } from "@/lib/accounts";
 import { emailToken, hold, letIn, signIn, siteOrigin, useEmailToken, validEmail } from "@/lib/auth";
 import { sendLink } from "@/lib/mail";
-import { tooMany, wrongTry } from "@/lib/limit";
+import { WAIT, mailTry } from "@/lib/limit";
 import { site } from "@/lib/site";
 
 // Email links (lib/mail.ts).
@@ -23,8 +23,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ exists: !!a, hasPassword: !!a?.hasPassword });
   }
   if (body.step === "start") {
-    const wait = tooMany("email", req);
-    if (wait) return new Response(wait, { status: 429 });
     const email = String(body.email ?? "").trim().toLowerCase();
     if (!validEmail(email)) return new Response("That doesn't look like an email address.", { status: 400 });
     let t: string, subject: string, intro: string, button: string;
@@ -45,8 +43,9 @@ export async function POST(req: Request) {
       subject = reset ? `Reset your ${site().name} password` : `Sign in to ${site().name}`;
       intro = reset ? `Press the button to sign in as ${a.name} and pick a new password.` : `Press the button to sign in as ${a.name}.`;
       button = reset ? "Pick a new password" : "Sign me in";
+      if (!a.emailOk) intro += " This address wasn't confirmed yet, so any password or other sign-in set up before stops working.";
     }
-    wrongTry("email", req);   // counts sends: a few, then one a minute
+    if (!mailTry(req, email)) return new Response(WAIT, { status: 429 });
     try {
       const dev = await sendLink(email, subject, intro, button, `${siteOrigin(req)}/auth/email?t=${t}`);
       return NextResponse.json({ sent: true, ...(dev ? { devLink: dev } : {}) });
@@ -54,12 +53,19 @@ export async function POST(req: Request) {
   }
 
   if (body.step === "finish") {
+    const peek = useEmailToken(String(body.t ?? ""), true);
+    // Confirming an address: only in a browser signed in to that account. Otherwise someone could make an account with
+    // your address, and your click on "Confirm" would share it with them.
+    if (peek?.purpose === "verify" && (await viewer()).account?.id !== peek.account)
+      return new Response("First sign in to the account this address is for, in this browser. Then open the link again.", { status: 409 });
     const r = useEmailToken(String(body.t ?? ""));
     if (!r) return new Response("This link has been used or is too old. Ask for a new one.", { status: 400 });
     if (r.purpose === "signin" || r.purpose === "reset") {
       const a = accountByEmail(r.email);
       if (!a) return new Response("That account is gone.", { status: 404 });
-      if (!a.emailOk) setEmail(a.id, r.email, true);
+      // The first proof that the address is theirs: whatever was set up before may be someone else's, who signed up with
+      // this address. From here on only the address counts, until they add a password or another way in.
+      if (!a.emailOk) { onlyByEmail(a.id); setEmail(a.id, r.email, true); }
       if (r.purpose === "reset") hold(true, `reset:${a.id}`);   // a new password without the old one, for 15 minutes
       return signIn(NextResponse.json({ ok: true, reset: r.purpose === "reset" }), req, a);
     }

@@ -6,7 +6,7 @@ import { accountById, deleteAccount, setBlocked } from "@/lib/accounts";
 import { adminGate, people } from "@/lib/admin";
 import { FILES_DIR, channelActivity, closeReport, deleteChannel, deleteMessage, getChannel, getMessage, listChannels, listReports, membersOf } from "@/lib/db";
 import { publish } from "@/lib/events";
-import { closeRoom, removeFromRoom } from "@/lib/livekit";
+import { closeRoom, kickEverywhere } from "@/lib/livekit";
 
 // The site owner's page: every channel (private ones too: name, owner, people, activity) and reports.
 // Used by the shield page in the app (signed in as the site owner) and by the admin site (its own address).
@@ -17,7 +17,6 @@ async function owner() {
   const v = await viewer();
   return v.ok && isSiteOwner(v.account);
 }
-async function kickEverywhere(name: string) { await Promise.all(listChannels().map((c) => removeFromRoom(c.id, name))); }
 
 export async function GET() {
   if (!(await owner())) return new Response("Only the site owner.", { status: 403 });
@@ -61,7 +60,7 @@ export async function POST(req: Request) {
     if (!a) return new Response("No such account.", { status: 404 });
     if (a.id === siteOwnerId()) return new Response("That's you, the site owner.", { status: 400 });
     if (k === "remove") deleteAccount(a.id); else setBlocked(a.id, k === "block");
-    if (k !== "unblock") await kickEverywhere(a.name);
+    if (k !== "unblock") await kickEverywhere(listChannels().map((c) => c.id), `a${a.id}`);
     publish({ type: "channels" }); publish({ type: "ranks" });
   }
   publish({ type: "reports" });

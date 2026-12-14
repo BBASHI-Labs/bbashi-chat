@@ -2,6 +2,11 @@
 // one short line per change. Add an entry (newest first) with every release; the key is the version shown
 // in the app ("v1." + the number of commits), so write the entry in the commit that becomes that version.
 export const CHANGES: { v: string; date: string; items: string[] }[] = [
+  { v: "v1.194", date: "14 Dec 2026", items: [
+    "A big safety check. Whoever is removed from a room or blocked is now out of its call for good, and guessing passwords and codes is much harder.",
+    "A new password signs you out on your other devices.",
+    "Calls run on a newer, safer call server.",
+  ] },
   { v: "v1.189", date: "14 Dec 2026", items: [
     "Nobody is just a letter anymore: everyone without a picture now has an animal. Click yours in your profile to pick another one, make a face of your own, or use a photo.",
     "For the site owner: choose animals or initials for people without a picture (Settings > This chat), and block someone (the shield, People).",

@@ -33,6 +33,10 @@ if [ ! -f .env ]; then
   ask SITE_OPERATOR "Who runs it, shown on the privacy page (your name, or leave empty)" ""
   ask SITE_CONTACT "Email address for questions and reports (or leave empty)" ""
   ask ACCESS_PASSWORD "Password your friends type to get in" "$(rand 6)"
+  while [ ${#ACCESS_PASSWORD} -lt 8 ]; do
+    echo "That's too short to be safe on the internet: use at least 8 characters."
+    ACCESS_PASSWORD=; ask ACCESS_PASSWORD "Password your friends type to get in" "$(rand 6)"
+  done
   umask 077
   cp .env.example .env.new
   for n in DOMAIN SITE_NAME SITE_OPERATOR SITE_CONTACT ACCESS_PASSWORD; do eval "v=\$$n"; put "$n" "$v"; done

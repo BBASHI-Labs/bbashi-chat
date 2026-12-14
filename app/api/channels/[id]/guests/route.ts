@@ -49,7 +49,7 @@ export async function POST(req: Request, ctx: Ctx) {
   }
   if (b.remove !== undefined) {
     revokePass(p.id);
-    await removeFromRoom(p.channel, p.name);   // out of the call at once
+    await removeFromRoom(p.channel, `g${p.id}`);   // out of the call at once
     publish({ type: "channels" });               // their open page hears it and is cut off
     return new Response(null, { status: 204 });
   }

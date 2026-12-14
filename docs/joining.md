@@ -19,6 +19,8 @@ You choose on the way in.
 
 An account needs a password of 8 characters or more, or a passkey: your fingerprint, your face or your device's PIN. Depending on how this chat is set up, you can also use a link sent by email, or Discord, Google, Microsoft or Apple.
 
+A new password signs you out on all your other devices, in case someone else was using your account.
+
 Started as a guest? Open your profile and choose **Sign in or join**. Keep your name, and the messages you wrote so far count as yours.
 
 ## On a phone

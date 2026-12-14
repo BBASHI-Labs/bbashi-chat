@@ -3,7 +3,7 @@ import { rm } from "node:fs/promises";
 import path from "node:path";
 import { isSiteOwner, onlyManager, requireChannel } from "@/lib/access";
 import { FILES_DIR, cleanLook, deleteChannel, listChannels, renameChannel, setChannelKind, setChannelLook } from "@/lib/db";
-import { publish } from "@/lib/events";
+import { publish, refreshPresence } from "@/lib/events";
 import { applyRules, closeRoom } from "@/lib/livekit";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -26,6 +26,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
   if ((b.kind === "public" || b.kind === "private") && b.kind !== was.kind && was.owner !== null) setChannelKind(id, b.kind);
   if (!look.allow.voice && was.allow.voice) await closeRoom(id);   // voice turned off: end the call
   else if (look.allow.camera !== was.allow.camera || look.allow.screen !== was.allow.screen) await applyRules(id, look.allow);
+  if (b.kind === "private" && was.kind === "public") await refreshPresence();   // whoever isn't in it leaves its call
   publish({ type: "channels" });
   return NextResponse.json({ id, name, ...look });
 }

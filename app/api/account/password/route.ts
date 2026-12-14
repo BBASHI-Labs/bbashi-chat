@@ -3,7 +3,7 @@ import { cleanName } from "@/lib/access";
 import { accountByEmail, accountByName, createAccount, nameTaken, passwordOk } from "@/lib/accounts";
 import { emailToken, letIn, signIn, siteOrigin, validEmail } from "@/lib/auth";
 import { sendLink } from "@/lib/mail";
-import { rightTry, tooMany, wrongTry } from "@/lib/limit";
+import { WAIT, accountTry, forget, from, mailTry } from "@/lib/limit";
 import { site } from "@/lib/site";
 
 // Name (or email) + password. { mode: "signup", name, password } makes an account ; { mode: "signin", login, password } signs in.
@@ -23,6 +23,7 @@ export async function POST(req: Request) {
     const email = String(body.email ?? "").trim().toLowerCase();
     if (email && !validEmail(email)) return new Response("That doesn't look like an email address.", { status: 400 });
     if (email && accountByEmail(email)) return new Response("That email already has an account: sign in instead.", { status: 409 });
+    if (email && !mailTry(req, email)) return new Response(WAIT, { status: 429 });
     const a = createAccount(name, { password: pw, via: email ? "email" : "password", ...(email ? { email } : {}) });
     if (email) {
       try { await sendLink(email, `Confirm your email for ${site().name}`, `Welcome, ${name}! Confirm this address so you can sign in with it and reset your password if you forget it.`,
@@ -30,14 +31,11 @@ export async function POST(req: Request) {
     }
     return signIn(NextResponse.json({ ok: true }), req, a);
   }
-  const wait = tooMany("account", req);
-  if (wait) return new Response(wait, { status: 429 });
-  const login = String(body.login ?? "").trim();
+  const login = String(body.login ?? "").trim().slice(0, 300);
   const a = validEmail(login) ? accountByEmail(login) : accountByName(login);
-  if (!a || !passwordOk(a.id, pw)) {
-    wrongTry("account", req);
-    return new Response("That name and password don't match.", { status: 401 });
-  }
-  rightTry("account", req);
+  const who = String(a?.id ?? "nobody");
+  if (!accountTry(req, who)) return new Response(WAIT, { status: 429 });
+  if (!a || !passwordOk(a.id, pw)) return new Response("That name and password don't match.", { status: 401 });
+  forget(`account:${from(req)}:${who}`);
   return signIn(NextResponse.json({ ok: true }), req, a);
 }

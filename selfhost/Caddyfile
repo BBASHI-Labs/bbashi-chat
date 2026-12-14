@@ -6,6 +6,11 @@
 	# headers only a proxy in front may set: never believed when a visitor sends them
 	request_header -X-Lvc-Admin
 	request_header -CF-Connecting-IP
+	# nothing but a file upload is big (the app limits those itself): a stranger can't fill the memory
+	@small not path_regexp ^/api/channels/[0-9]+/upload$
+	request_body @small {
+		max_size 2MB
+	}
 	# not the live event stream or LiveKit's signalling: those must go out the moment they happen
 	@compressible not path /api/events /rtc /rtc/*
 	encode @compressible zstd gzip

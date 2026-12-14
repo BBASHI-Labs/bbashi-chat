@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireChannel } from "@/lib/access";
-import { voicePresence } from "@/lib/livekit";
+import { mayBeInCall } from "@/lib/callguard";
+import { callId, voicePresence } from "@/lib/livekit";
 import { recordingIn, startRecording, stopRecording } from "@/lib/recorder";
 
 // Recording a private channel's call (voices only): { on: true } starts it (you must be in the call), { on: false } stops it.
@@ -16,8 +17,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     if (now && now.by !== ok.me) return new Response(`Only ${now.by} can stop this recording. It stops and saves by itself when they leave the call.`, { status: 403 });
     await stopRecording(ok.ch.id); return NextResponse.json({ recording: null });
   }
-  const inCall = (await voicePresence().catch(() => ({} as Awaited<ReturnType<typeof voicePresence>>)))[ok.ch.id] ?? [];
-  if (!inCall.some((p) => p.name === ok.me)) return new Response("Join the call first.", { status: 409 });
+  const inCall = (await voicePresence(mayBeInCall).catch(() => ({} as Awaited<ReturnType<typeof voicePresence>>)))[ok.ch.id] ?? [];
+  if (!inCall.some((p) => p.id.startsWith(callId(ok.who) + "#"))) return new Response("Join the call first.", { status: 409 });
   try { return NextResponse.json({ recording: recordingIn(ok.ch.id) ?? await startRecording(ok.ch.id, ok.me) }); }
   catch (e) { return new Response((e as Error).message, { status: 500 }); }
 }

@@ -9,7 +9,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import path from "node:path";
 import { cookies } from "next/headers";
 import { DATA_DIR, getChannel, isMember, listChannels, memberships, membersOf, type Channel, type ChannelRow } from "./db";
-import { SESSION_COOKIE, accountById, accountByName, sessionAccount, sessionBlocked, type Account } from "./accounts";
+import { SESSION_COOKIE, accountById, accountByName, nameRetired, sessionAccount, sessionBlocked, type Account } from "./accounts";
 import { GUEST_COOKIE, guestOf, nameHasPass, type GuestRef } from "./guests";
 
 export const ACCESS_COOKIE = "lvc_access";
@@ -43,7 +43,8 @@ function hasAccess(cookie: string | undefined): boolean {
 }
 
 export function cleanName(raw: unknown): string {
-  return String(raw ?? "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, 32);
+  // one way of writing each letter, and nothing invisible: "Owner" with a hidden character in it would look like "Owner"
+  return String(raw ?? "").normalize("NFKC").replace(/[\p{Cc}\p{Cf}\u034f\u115f\u1160\u3164\uffa0\u2800\ufe00-\ufe0f]/gu, "").replace(/\s+/g, " ").trim().slice(0, 32).trim();
 }
 
 export function isHttps(req: Request) {
@@ -70,7 +71,7 @@ export async function viewer(): Promise<Viewer> {
     return { ok: false, name: "", account: null, taken: "", guest: null, guestGone: true };
   }
   const name = ok ? cleanName(decodeURIComponent(c.get(NAME_COOKIE)?.value ?? "")) : "";
-  if (name && (accountByName(name) || nameHasPass(name))) return { ok, name: "", account: null, taken: name, guest: null };
+  if (name && (accountByName(name) || nameRetired(name) || nameHasPass(name))) return { ok, name: "", account: null, taken: name, guest: null };
   return { ok, name, account: null, taken: "", guest: null };
 }
 export const whoOf = (v: Viewer): Who => ({ name: v.name, account: v.account, guest: v.guest });

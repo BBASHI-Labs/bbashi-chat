@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start -H 127.0.0.1 -p ${PORT:-3100}",
     "invite": "node scripts/invite.mjs",
-    "livekit": "docker run --rm --name lvc-livekit --network host livekit/livekit-server:v1.9.4 --dev --bind 0.0.0.0 --node-ip ${LIVEKIT_NODE_IP:-127.0.0.1}",
+    "livekit": "docker run --rm --name lvc-livekit --network host livekit/livekit-server:v1.14.0 --dev --bind 0.0.0.0 --node-ip ${LIVEKIT_NODE_IP:-127.0.0.1}",
     "credits": "node scripts/credits.mjs",
     "predev": "node scripts/copy-noise.mjs",
     "prebuild": "node scripts/copy-noise.mjs"

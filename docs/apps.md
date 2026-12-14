@@ -21,6 +21,8 @@ It works with every BBASHI Chat server.
 
 The first time, it asks which chat to open. Type its address, or paste the invite link you were sent.
 
+When that chat first wants your microphone, camera or screen, the app asks you. Say yes only to a chat run by someone you trust: the app doesn't ask again for that chat.
+
 ## On a Mac
 
 For push to talk in other apps, macOS wants your permission: **System Settings > Privacy & Security > Accessibility**. The first time you share your screen it asks for that too.

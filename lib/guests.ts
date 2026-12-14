@@ -19,6 +19,8 @@ function d() {
     x.exec(`CREATE TABLE IF NOT EXISTS guest_passes (id INTEGER PRIMARY KEY AUTOINCREMENT, channel INTEGER NOT NULL, name TEXT NOT NULL,
       token TEXT NOT NULL UNIQUE, code TEXT, by INTEGER, created INTEGER NOT NULL, expires INTEGER, revoked INTEGER, last INTEGER)`);
     x.exec("CREATE TABLE IF NOT EXISTS guest_devices (pass INTEGER NOT NULL, key TEXT NOT NULL, added INTEGER NOT NULL, PRIMARY KEY (pass, key))");
+    if (!(x.prepare("PRAGMA table_info(guest_passes)").all() as { name: string }[]).some((c) => c.name === "wrong"))
+      x.exec("ALTER TABLE guest_passes ADD COLUMN wrong INTEGER NOT NULL DEFAULT 0");   // wrong codes typed since the last new one
     ready = true;
   }
   return x;
@@ -29,7 +31,8 @@ function same(a: string, b: string) { const x = Buffer.from(a), y = Buffer.from(
 const newCode = () => String(randomInt(0, 1_000_000)).padStart(6, "0");
 
 type Row = { id: number; channel: number; name: string; token: string; code: string | null; by: number | null; created: number;
-  expires: number | null; revoked: number | null; last: number | null };
+  expires: number | null; revoked: number | null; last: number | null; wrong: number };
+const MAX_WRONG = 10;   // then the code is gone and they need a new one
 const live = (r: Row | undefined): r is Row => !!r && !r.revoked && (!r.expires || r.expires > Date.now());
 const toPass = (r: Row): GuestPass => ({ id: r.id, channel: r.channel, name: r.name, by: r.by, created: r.created, expires: r.expires,
   revoked: r.revoked, last: r.last, codeWaiting: !!r.code, link: "/g/" + r.token,
@@ -47,7 +50,7 @@ export function renewCode(id: number): string | null {
   const r = d().prepare("SELECT * FROM guest_passes WHERE id = ?").get(id) as Row | undefined;
   if (!live(r)) return null;
   const code = newCode();
-  d().prepare("UPDATE guest_passes SET code = ? WHERE id = ?").run(hash("code", code), id);
+  d().prepare("UPDATE guest_passes SET code = ?, wrong = 0 WHERE id = ?").run(hash("code", code), id);
   return code;
 }
 export function revokePass(id: number) { d().prepare("UPDATE guest_passes SET revoked = ? WHERE id = ? AND revoked IS NULL").run(Date.now(), id); }
@@ -74,7 +77,9 @@ export function enter(token: string, code: string): { cookie: string; pass: Gues
   const r = d().prepare("SELECT * FROM guest_passes WHERE token = ?").get(token) as Row | undefined;
   if (!live(r)) return { error: "This invitation has ended. Ask for a new one." };
   const c = code.replace(/\D/g, "");
-  if (!r.code || c.length !== 6 || !same(r.code, hash("code", c))) return { error: r.code ? "That code isn't right." : "That code was already used. Ask for a new one." };
+  if (r.code && c.length === 6 && !same(r.code, hash("code", c)))
+    d().prepare("UPDATE guest_passes SET wrong = wrong + 1, code = CASE WHEN wrong + 1 >= ? THEN NULL ELSE code END WHERE id = ?").run(MAX_WRONG, r.id);
+  if (!r.code || c.length !== 6 || !same(r.code, hash("code", c))) return { error: r.code ? "That code isn't right." : "That code doesn't work anymore. Ask for a new one." };
   const key = randomBytes(24).toString("base64url");
   d().prepare("INSERT INTO guest_devices (pass, key, added) VALUES (?, ?, ?)").run(r.id, hash("device", key), Date.now());
   d().prepare("UPDATE guest_passes SET code = NULL, last = ? WHERE id = ?").run(Date.now(), r.id);

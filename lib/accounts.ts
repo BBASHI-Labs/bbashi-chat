@@ -5,7 +5,8 @@
 import { TERMS_VERSION } from "./terms";
 import { RANKS, VOICE_PER_HOUR, PER_MESSAGE, MESSAGES_A_DAY, PER_DAY } from "./ranks";
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
-import { db } from "./db";
+import { db, hasTable, nextId } from "./db";
+import { nameHasPass } from "./guests";   // (guests imports access, which imports this file: only used inside functions)
 
 export type Account = { id: number; name: string; email: string | null; emailOk: boolean; hasPassword: boolean; created: number };
 type Row = { id: number; name: string; email: string | null; email_ok: number; pw: string | null; created: number };
@@ -35,6 +36,7 @@ function d() {
   // which version of the terms of use it agreed to, and when (lib/terms.ts)
   if (!cols.some((c) => c.name === "terms_v")) x.exec("ALTER TABLE accounts ADD COLUMN terms_v INTEGER; ALTER TABLE accounts ADD COLUMN terms_at INTEGER");
   x.exec("CREATE TABLE IF NOT EXISTS voice_days (account INTEGER NOT NULL, day TEXT NOT NULL, seconds INTEGER NOT NULL, PRIMARY KEY (account, day))");
+  x.exec("CREATE TABLE IF NOT EXISTS retired_names (name_key TEXT PRIMARY KEY, name TEXT NOT NULL)");   // deleted accounts' names (see nameTaken)
   ready = true;
   return x;
 }
@@ -55,7 +57,13 @@ export function accountByEmail(email: string): Account | null {
   const r = d().prepare(`SELECT ${COLS} FROM accounts WHERE email = ?`).get(email.trim().toLowerCase()) as Row | undefined;
   return r ? toAccount(r) : null;
 }
-export const nameTaken = (name: string) => !!accountByName(name);
+/** Can't be used by someone new: an account has it, a guest with an invitation has it, or a deleted account wrote messages
+ *  under it (whoever took that name could change them). */
+export const nameTaken = (name: string) => !!accountByName(name) || nameRetired(name) || nameHasPass(name);
+export function nameRetired(name: string): boolean {
+  const r = d().prepare("SELECT name FROM retired_names WHERE name_key = ?").get(nameKey(name)) as { name: string } | undefined;
+  return !!r && !!d().prepare("SELECT 1 FROM messages WHERE author = ? LIMIT 1").get(r.name);
+}
 /** Account names for "add people" (names only). */
 export function accountNames(): { id: number; name: string }[] {
   return (d().prepare("SELECT id, name FROM accounts ORDER BY name_key").all() as { id: number; name: string }[]).map((r) => ({ id: r.id, name: r.name }));
@@ -71,8 +79,8 @@ export function agreeTerms(id: number, version: number) {
 }
 
 export function createAccount(name: string, opts: { password?: string; email?: string; emailOk?: boolean; via: Via }): Account {
-  const r = d().prepare("INSERT INTO accounts (name, name_key, email, email_ok, pw, created, via) VALUES (?, ?, ?, ?, ?, ?, ?)")
-    .run(name, nameKey(name), opts.email?.toLowerCase() ?? null, opts.emailOk ? 1 : 0, opts.password ? hashPassword(opts.password) : null, Date.now(), opts.via);
+  const r = d().prepare("INSERT INTO accounts (id, name, name_key, email, email_ok, pw, created, via) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+    .run(nextId("accounts"), name, nameKey(name), opts.email?.toLowerCase() ?? null, opts.emailOk ? 1 : 0, opts.password ? hashPassword(opts.password) : null, Date.now(), opts.via);
   // made on a screen that says "by coming in you agree to the terms of use": record it
   agreeTerms(Number(r.lastInsertRowid), TERMS_VERSION);
   return accountById(Number(r.lastInsertRowid))!;
@@ -97,6 +105,9 @@ export function renameAccount(id: number, name: string) {
 export function deleteAccount(id: number) {
   const x = d();
   for (const t of ["sessions", "passkeys", "identities", "account_days", "voice_days", "channel_members"]) x.prepare(`DELETE FROM ${t} WHERE account = ?`).run(id);
+  if (hasTable("email_tokens")) x.prepare("DELETE FROM email_tokens WHERE account = ?").run(id);
+  const a = accountById(id);
+  if (a) x.prepare("INSERT OR REPLACE INTO retired_names (name_key, name) VALUES (?, ?)").run(nameKey(a.name), a.name);
   x.prepare("UPDATE channels SET owner = NULL WHERE owner = ?").run(id);   // their own channels go to the site owner
   x.prepare("DELETE FROM accounts WHERE id = ?").run(id);
 }
@@ -138,6 +149,17 @@ export function sessionAccount(token: string | undefined): Account | null {
   return accountById(s.account);
 }
 export const endSession = (token: string) => d().prepare("DELETE FROM sessions WHERE hash = ?").run(sha(token));
+/** Signs out every device of the account, except the one with this token. */
+export const endOtherSessions = (account: number, keep: string | undefined) =>
+  d().prepare("DELETE FROM sessions WHERE account = ? AND hash <> ?").run(account, keep ? sha(keep) : "");
+/** Is this token still signed in (not signed out, blocked or removed)? */
+export const sessionLive = (token: string | undefined) => !!token
+  && !!d().prepare("SELECT 1 FROM sessions s JOIN accounts a ON a.id = s.account WHERE s.hash = ? AND a.blocked IS NULL").get(sha(token));
+/** Takes away every way in but the email address, and signs out every device. */
+export function onlyByEmail(account: number) {
+  d().prepare("UPDATE accounts SET pw = NULL WHERE id = ?").run(account);
+  for (const t of ["sessions", "passkeys", "identities"]) d().prepare(`DELETE FROM ${t} WHERE account = ?`).run(account);
+}
 
 // Passkeys
 export type Passkey = { id: string; account: number; pubkey: Uint8Array; counter: number; transports: string[]; label: string; created: number };

@@ -19,9 +19,15 @@ export function sources(allow: { camera: boolean; screen: boolean }): TrackSourc
   return [TrackSource.MICROPHONE, ...(allow.camera ? [TrackSource.CAMERA] : []), ...(allow.screen ? [TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO] : [])];
 }
 
+/** Who someone is in a call, as the start of their identity (then # and a random bit per join): an account, a guest's
+ *  pass, or a typed name. Only this server gives these out (the name next to it is just for showing). */
+export const callId = (w: { account: { id: number } | null; guest: { id: number } | null; name: string }) =>
+  w.account ? `a${w.account.id}` : w.guest ? `g${w.guest.id}` : `n${Buffer.from(w.name).toString("base64url")}`;
+
+/** A ticket into the call. Only good for a few minutes: it's needed to connect, once in LiveKit renews it itself. */
 export async function joinToken(channelId: number, name: string, identity: string, allow: { camera: boolean; screen: boolean }): Promise<string> {
-  const t = new AccessToken(key(), secret(), { identity, name, ttl: "12h" });
-  t.addGrant({ room: roomName(channelId), roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: true, canUpdateOwnMetadata: true, canPublishSources: sources(allow) });
+  const t = new AccessToken(key(), secret(), { identity, name, ttl: "3m" });
+  t.addGrant({ room: roomName(channelId), roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: true, canUpdateOwnMetadata: false, canPublishSources: sources(allow) });
   return t.toJwt();
 }
 
@@ -30,7 +36,7 @@ export async function applyRules(channelId: number, allow: { camera: boolean; sc
   try {
     const ps = (await rooms().listParticipants(roomName(channelId))).filter((p) => !p.identity.startsWith("rec:"));
     await Promise.all(ps.map((p) => rooms().updateParticipant(roomName(channelId), p.identity, {
-      permission: { canPublish: true, canSubscribe: true, canPublishData: true, canUpdateMetadata: true, canPublishSources: sources(allow) },
+      permission: { canPublish: true, canSubscribe: true, canPublishData: true, canUpdateMetadata: false, canPublishSources: sources(allow) },
     })));
   } catch { /* no call going */ }
 }
@@ -38,12 +44,21 @@ export async function applyRules(channelId: number, allow: { camera: boolean; sc
 let client: RoomServiceClient | undefined;
 const rooms = () => (client ??= new RoomServiceClient(apiUrl(), key(), secret()));
 
-export async function voicePresence(): Promise<Presence> {
+/** Push to talk on or off, for the others to see (a silent mic isn't a muted one). `who` is the caller's callId. */
+export async function setPtt(channelId: number, identity: string, who: string, on: boolean) {
+  if (!identity.startsWith(who + "#")) return;
+  try { await rooms().updateParticipant(roomName(channelId), identity, { attributes: { ptt: on ? "1" : "0" } }); } catch { /* just left */ }
+}
+
+/** Everyone in every call. `may` says who is allowed to be there (lib/callguard.ts); the rest are taken out. */
+export async function voicePresence(may: (channel: number, identity: string) => boolean): Promise<Presence> {
   const out: Presence = {};
   const list = await rooms().listRooms();
   // (not filtered by numParticipants: right after a join, LiveKit's room list can still say 0)
   await Promise.all(list.filter((r) => r.name.startsWith("ch-")).map(async (r) => {
-    const ps = (await rooms().listParticipants(r.name)).filter((p) => !p.identity.startsWith("rec:"));   // not the hidden recorder
+    const channel = Number(r.name.slice(3)), all = await rooms().listParticipants(r.name);
+    const ps = all.filter((p) => !p.identity.startsWith("rec:") && may(channel, p.identity));   // not the hidden recorder
+    await Promise.all(all.filter((p) => !may(channel, p.identity)).map((p) => rooms().removeParticipant(r.name, p.identity).catch(() => {})));
     if (!ps.length) return;
     out[Number(r.name.slice(3))] = ps.map((p) => ({
       id: p.identity,
@@ -58,13 +73,15 @@ export async function voicePresence(): Promise<Presence> {
   return out;
 }
 
-/** Someone was taken out of a channel: out of its call too (every device). */
-export async function removeFromRoom(channelId: number, name: string) {
+/** Someone was taken out of a channel: out of its call too (every device). `who`: their callId. */
+export async function removeFromRoom(channelId: number, who: string) {
   try {
     const ps = await rooms().listParticipants(roomName(channelId));
-    await Promise.all(ps.filter((p) => (p.name || p.identity) === name).map((p) => rooms().removeParticipant(roomName(channelId), p.identity)));
+    await Promise.all(ps.filter((p) => p.identity.startsWith(who + "#")).map((p) => rooms().removeParticipant(roomName(channelId), p.identity)));
   } catch { /* no call going */ }
 }
+
+export const kickEverywhere = (channels: number[], who: string) => Promise.all(channels.map((c) => removeFromRoom(c, who)));
 
 export async function closeRoom(channelId: number) {
   try { await rooms().deleteRoom(roomName(channelId)); } catch { /* not open */ }

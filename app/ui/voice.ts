@@ -136,6 +136,8 @@ async function matchSavedDevices() {
     save(key, ""); save(key + ":name", "");                 // gone: the system's default from now on
   }
 }
+/** Tells the others whether this person uses push to talk (the server sets it: nobody can change how they show up themselves). */
+const tellPtt = (room: Room, ptt: boolean) => { if ((room.localParticipant.attributes?.ptt === "1") !== ptt) void fetch("/api/voice", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ channelId: Number(room.name.replace("ch-", "")), identity: room.localParticipant.identity, ptt }) }).catch(() => {}); };
 const told = () => { void fetch("/api/voice", { method: "PATCH" }).catch(() => {}); };
 
 // Every screen someone shares (the first by LiveKit's own share, more as extra tracks named "s2:…"), oldest first,
@@ -312,7 +314,7 @@ export function useVoice(): Voice {
   const applyPtt = useCallback(async (room: Room) => {
     const p = ptt.current, t = micTrack(room);
     const on = p.mode === "ptt";
-    void room.localParticipant.setAttributes({ ptt: on && !p.blocked ? "1" : "0" }).catch(() => {});
+    tellPtt(room, on && !p.blocked);
     if (!t) return;
     if (on) { if (!p.held || p.blocked) await t.mute(); else await t.unmute(); }
     else await t.unmute();
@@ -546,7 +548,7 @@ export function useVoice(): Voice {
         if ((o === "screen" || o === "camera") && !lp.getTrackPublication(SRC.ScreenShare) && !lp.getTrackPublication(SRC.Camera)?.track && !micTrack(room))
           setTimeout(() => { if (roomRef.current === room && onlyRef.current === o) void leaveRef.current(); }, 0);
       })
-      .on(L.RoomEvent.TrackSubscriptionStatusChanged, sync)
+      .on(L.RoomEvent.TrackSubscriptionStatusChanged, sync).on(L.RoomEvent.ParticipantAttributesChanged, sync)
       .on(L.RoomEvent.MediaDevicesChanged, refreshDevices)
       .on(L.RoomEvent.ActiveSpeakersChanged, sync)
       .on(L.RoomEvent.ConnectionStateChanged, (s) => {
@@ -571,7 +573,6 @@ export function useVoice(): Voice {
       if (roomRef.current !== room) { await room.disconnect(); return; }
       await room.startAudio();
       if (opts.mic !== false) await startMic(room);
-      else void room.localParticipant.setAttributes({ ptt: "0" }).catch(() => {});
       if (screen) {
         const pub = shareSend();
         for (const t of screen) await room.localParticipant.publishTrack(t, t.kind === KIND.Video ? pub : {});

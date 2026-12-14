@@ -45,6 +45,10 @@ export async function letIn(): Promise<boolean> {
 /** A half-made account (signed in with Discord/Google/... but no name picked yet). */
 export const PENDING_COOKIE = "lvc_pending";
 
+/** Ties a trip to Discord/Google/... to the browser that started it (a hash of the state). */
+export const TRIP_COOKIE = "lvc_trip";
+export const tripOf = (state: string) => sha("trip:" + state);
+
 // Short-lived state in memory, by a random key.
 type Entry = { at: number; v: unknown };
 const g = globalThis as unknown as { __lvcPending?: Map<string, Entry> };
@@ -79,12 +83,12 @@ export function emailToken(email: string, purpose: EmailPurpose, extra: { name?:
     .run(sha(t), email.toLowerCase(), purpose, extra.name ?? null, extra.account ?? null, Date.now() + 15 * 60_000);
   return t;
 }
-export function useEmailToken(t: string): { email: string; purpose: EmailPurpose; name: string | null; account: number | null } | null {
+export function useEmailToken(t: string, peek = false): { email: string; purpose: EmailPurpose; name: string | null; account: number | null } | null {
   const x = tokens();
   const r = x.prepare("SELECT email, purpose, name, account, expires FROM email_tokens WHERE hash = ?").get(sha(t)) as
     { email: string; purpose: EmailPurpose; name: string | null; account: number | null; expires: number } | undefined;
   if (!r) return null;
-  x.prepare("DELETE FROM email_tokens WHERE hash = ?").run(sha(t));
+  if (!peek) x.prepare("DELETE FROM email_tokens WHERE hash = ?").run(sha(t));
   return r.expires < Date.now() ? null : r;
 }
 export const validEmail = (e: string) => /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i.test(e);
