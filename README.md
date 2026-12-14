@@ -1,8 +1,8 @@
-<a href="https://bbashi.chat"><img src="docs/pictures/banner.webp" alt="BBASHI Chat: take it apart, it's yours. Voice, shared screens and chat for your team and your friends, on your own server. Free and open source."></a>
+<a href="https://bbashi.chat"><img src="docs/pictures/banner.webp" alt="BBASHI Chat: your own chat app. Talk, share your screens and write, with your friends or your team, on your own server. Free and open source."></a>
 
 # BBASHI Chat
 
-Voice, shared screens and chat for your team and your friends, on your own server. Free, with no ads, no tracking and no company in between.
+A chat app for your friends and your team: voice, shared screens and chat, on your own server. Free, with no ads, no tracking and no company in between.
 
 **[Website](https://bbashi.chat)** · **[Run your own](docs/install.md)** · **[Guides](docs/README.md)** · **[Windows, Mac and Linux apps](docs/apps.md)**
 
