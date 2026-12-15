@@ -21,7 +21,7 @@
   "build": {
     "appId": "com.bbashi.chat",
     "productName": "BBASHI Chat",
-    "copyright": "\u00a9 BBASHI GmbH",
+    "copyright": "© BBASHI GmbH",
     "files": [
       "main.cjs",
       "preload.cjs",
@@ -34,12 +34,6 @@
       "build/tray-*.png",
       "package.json",
       "build/trayTemplate*.png"
-    ],
-    "extraFiles": [
-      {
-        "from": "licenses.txt",
-        "to": "licenses.txt"
-      }
     ],
     "npmRebuild": false,
     "asarUnpack": [
@@ -72,6 +66,12 @@
       "files": [
         "!node_modules/uiohook-napi/prebuilds/{darwin,linux}-*/**",
         "!node_modules/uiohook-napi/prebuilds/win32-arm64/**"
+      ],
+      "extraFiles": [
+        {
+          "from": "licenses.txt",
+          "to": "licenses.txt"
+        }
       ]
     },
     "nsis": {
@@ -122,7 +122,13 @@
         "NSCameraUsageDescription": "BBASHI Chat uses your camera when you turn it on in a call.",
         "NSAppleEventsUsageDescription": "BBASHI Chat needs this for push to talk while other apps are in front."
       },
-      "x64ArchFiles": "**/node_modules/uiohook-napi/prebuilds/**"
+      "x64ArchFiles": "**/node_modules/uiohook-napi/prebuilds/**",
+      "extraResources": [
+        {
+          "from": "licenses.txt",
+          "to": "licenses.txt"
+        }
+      ]
     },
     "dmg": {
       "artifactName": "BBASHI-Chat.dmg",
@@ -145,6 +151,12 @@
       "files": [
         "!node_modules/uiohook-napi/prebuilds/{win32,darwin}-*/**",
         "!node_modules/uiohook-napi/prebuilds/linux-{arm64,loong64}/**"
+      ],
+      "extraFiles": [
+        {
+          "from": "licenses.txt",
+          "to": "licenses.txt"
+        }
       ]
     }
   }
