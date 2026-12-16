@@ -1,0 +1,35 @@
+name: I tried it
+description: You installed BBASHI Chat on your own server. Tell us how it went, also when it just worked
+title: "I tried it on "
+labels: [tested]
+body:
+  - type: markdown
+    attributes:
+      value: "Thank you for trying it! **Never paste passwords, invite links, your .env file or your server's address here.**"
+  - type: input
+    id: machine
+    attributes: { label: What did you install it on, placeholder: "Raspberry Pi 5 with 8 GB, or: a small rented server" }
+    validations: { required: true }
+  - type: input
+    id: system
+    attributes: { label: Which Linux, placeholder: "Raspberry Pi OS 64-bit, Ubuntu 24.04, ..." }
+    validations: { required: true }
+  - type: checkboxes
+    id: worked
+    attributes:
+      label: What worked
+      description: Leave the rest empty.
+      options:
+        - label: The install finished
+        - label: The chat opened at my own web address, with https
+        - label: A call with someone on my own network
+        - label: A call with someone on another network
+        - label: Sharing a screen
+        - label: One of the apps (Windows, Mac or Linux)
+  - type: textarea
+    id: how
+    attributes: { label: How did it go, description: "What was hard or unclear, and what broke? If something did, the last lines on the screen help a lot. Remove names and addresses you don't want public." }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: Version, description: "Click the version next to the chat's name.", placeholder: v1.197 }

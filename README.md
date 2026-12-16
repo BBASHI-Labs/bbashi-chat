@@ -70,7 +70,7 @@ flowchart LR
 
 We use BBASHI Chat ourselves, on our own server, with friends in different countries. The install above was tested on a fresh Debian 13 server: installing, calls, recordings, updating, backups and restoring.
 
-Not tried yet: that install with a public web address (so the automatic https certificate and calls over the internet), other Linux versions, and ARM computers such as a Raspberry Pi. If you run it on one, tell us how it went.
+Not tried yet: that install with a public web address (so the automatic https certificate and calls over the internet), other Linux versions, and ARM computers such as a Raspberry Pi. **Want to be the first?** Try it and [tell us how it went](https://github.com/BBASHI-Labs/bbashi-chat/issues/new?template=tried.yml).
 
 Found a bug? [Report it](https://github.com/BBASHI-Labs/bbashi-chat/issues/new/choose) and we'll look into it. Found a security problem? Please report it [privately](SECURITY.md).
 
