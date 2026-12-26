@@ -21,9 +21,9 @@ Switch it on with the button in the call: your microphone then only works while 
 
 A browser only notices the key while its window is in front. For push to talk inside a game, use the [desktop app](apps.md).
 
-## Someone's too loud
+## Someone's too loud, or too quiet
 
-Click their name and move the **Volume**. It only changes what you hear.
+Click their name and move the **Volume**, from silent up to 200% for someone who is too quiet. It only changes what you hear.
 
 ## Share your screen
 

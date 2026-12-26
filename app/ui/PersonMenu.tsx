@@ -54,16 +54,17 @@ export function PersonMenu({ name, at, volume, onClose }: {
         {p && <hr />}
         <label className="vol">
           <span>Volume <b>{vol.m ? "muted" : `${pct}%`}</b></span>
-          <input type="range" min={0} max={100} step={1} value={pct} aria-label={`Volume for ${name}`}
+          <input type="range" min={0} max={200} step={5} list="vol-marks" value={pct} aria-label={`Volume for ${name}`}
             onChange={(e) => volume.onChange({ ...vol, v: Number(e.target.value) / 100, m: false })} />
         </label>
         {volume.sharing && (
           <label className="vol">
             <span>Screen sound <b>{vol.m ? "muted" : `${Math.round((vol.s ?? 1) * 100)}%`}</b></span>
-            <input type="range" min={0} max={100} step={1} value={Math.round((vol.s ?? 1) * 100)} aria-label={`Screen sound for ${name}`}
+            <input type="range" min={0} max={200} step={5} list="vol-marks" value={Math.round((vol.s ?? 1) * 100)} aria-label={`Screen sound for ${name}`}
               onChange={(e) => volume.onChange({ ...vol, s: Number(e.target.value) / 100, m: false })} />
           </label>
         )}
+        <datalist id="vol-marks"><option value={100} /></datalist>
         <div className="row">
           <button className={"btn" + (vol.m ? " danger" : "")} onClick={() => volume.onChange({ ...vol, m: !vol.m })}>
             <Icon name={vol.m ? "headOff" : "head"} size={15} /> {vol.m ? "Unmute for me" : "Mute for me"}

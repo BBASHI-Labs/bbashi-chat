@@ -1,7 +1,7 @@
 "use client";
 // Voice, cameras and screens: one LiveKit room at a time (the channel you joined).
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Room, RemoteParticipant, RemoteTrack, RemoteTrackPublication, Participant, LocalTrackPublication, LocalAudioTrack, LocalTrack, Track, TrackPublication } from "livekit-client";
+import type { Room, RemoteParticipant, RemoteAudioTrack, RemoteTrack, RemoteTrackPublication, Participant, LocalTrackPublication, LocalAudioTrack, LocalTrack, Track, TrackPublication } from "livekit-client";
 
 // The voice engine (livekit-client, the biggest piece of the page) loads only when you join voice:
 // people who just read the chat never download it, and the first load is lighter for everyone.
@@ -91,7 +91,7 @@ export type Voice = {
   recAsk: { channel: number; opts: JoinOpts; rec: { id: number; by: string; started: number } } | null;   // joining a recorded call: asked first
   answerRec: (yes: boolean) => void;
 };
-export type PersonVolume = { v: number; m: boolean; s?: number };   // voice 0..1, muted for you, their screen's sound 0..1
+export type PersonVolume = { v: number; m: boolean; s?: number };   // voice 0..2, muted for you, their screen's sound 0..2 (above 1: boosted)
 /** "window": a game or app window (picture only: browsers never give a window's sound);
  *  "screen": the entire screen, with the computer's sound where the browser offers it (Windows). */
 export type ShareKind = "window" | "screen";
@@ -162,6 +162,19 @@ function personOf(p: Participant, me: boolean): Person {
     muted: (!mic || mic.isMuted) && p.attributes?.ptt !== "1", sharing: !!p.getTrackPublication(SRC.ScreenShare),
     video: cam?.track && !cam.isMuted ? cam.track : null,
   };
+}
+
+// Above 100%: a browser's audio element stops at 1, so a person turned up past that is played through this one
+// Web Audio context instead (LiveKit then sets a gain node, up to 2). Only those people: everyone else stays on plain
+// elements. Deafen suspends it; the chosen speaker is its sink too.
+let boostCtx: AudioContext | null = null;
+function boost(): AudioContext {
+  if (!boostCtx) {
+    boostCtx = new AudioContext();
+    const out = load("lvc:speaker");
+    if (out) void (boostCtx as AudioContext & { setSinkId?: (id: string) => Promise<void> }).setSinkId?.(out).catch(() => {});
+  }
+  return boostCtx;
 }
 
 export function useVoice(): Voice {
@@ -603,6 +616,7 @@ export function useVoice(): Voice {
       // also the elements we attached ourselves
       await Promise.all([...(audioBox.current?.querySelectorAll("audio") ?? [])].map((a) =>
         (a as HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> }).setSinkId?.(id)));
+      await (boostCtx as (AudioContext & { setSinkId?: (id: string) => Promise<void> }) | null)?.setSinkId?.(id === "default" ? "" : id);
     } catch { setError("Couldn't switch to that speaker."); }
   }, []);
 
@@ -644,8 +658,21 @@ export function useVoice(): Voice {
     if (p.isLocal) return;
     const r = p as RemoteParticipant;
     const x = volRef.current[p.name || p.identity];
-    r.setVolume(x ? (x.m ? 0 : x.v) : 1, SRC.Microphone);
-    r.setVolume(x ? (x.m ? 0 : x.s ?? 1) : 1, SRC.ScreenShareAudio);
+    for (const pub of r.audioTrackPublications.values()) {
+      const t = pub.track as RemoteAudioTrack | undefined;
+      if (!t) continue;
+      const v = Math.min(2, Math.max(0, x ? (x.m ? 0 : pub.source === SRC.ScreenShareAudio ? x.s ?? 1 : x.v) : 1));
+      if (v > 1) {
+        const c = boost();
+        if (deafRef.current) void c.suspend(); else void c.resume().catch(() => {});
+        t.setAudioContext(c);   // first: an element refuses a volume above 1
+        t.setVolume(v);
+      } else {
+        t.setVolume(v);         // first: leaving the context puts this volume back on its elements
+        t.setAudioContext(undefined);
+        for (const el of t.attachedElements) el.muted = deafRef.current;
+      }
+    }
   }, []);
   const setVolumeOf = useCallback((name: string, x: PersonVolume) => {
     const next = { ...volRef.current };
@@ -674,6 +701,7 @@ export function useVoice(): Voice {
     deafRef.current = d;
     setDeafened(d);
     audioBox.current?.querySelectorAll("audio").forEach((a) => { a.muted = d; });
+    if (boostCtx) void (d ? boostCtx.suspend() : boostCtx.resume().catch(() => {}));
   }, []);
 
   const [shareNote, setShareNote] = useState<"" | ShareKind>("");
